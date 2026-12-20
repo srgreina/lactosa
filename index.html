@@ -18,9 +18,9 @@
 @media (prefers-color-scheme:dark){:root{--bg:#121513;--card:#1d211e;--tx:#eef1ee;--tx2:#a2aaa5;--bd:#2f352f;--ac:#4ade80}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
-header{padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:#14532d;color:#fff}
-header h1{margin:0;font-size:20px}
-header small{opacity:.8}
+header{padding:calc(env(safe-area-inset-top) + 6px) 16px 6px;background:#14532d;color:#fff;display:flex;align-items:baseline;gap:8px}
+header h1{margin:0;font-size:18px}
+header small{font-size:12px;opacity:.85}
 main{padding:12px 14px calc(88px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
 .vista{display:none}.vista.activa{display:block}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
@@ -52,6 +52,7 @@ textarea{min-height:120px}
 ul.mot{margin:8px 0;padding-left:20px}
 ul.mot li{margin:4px 0}
 .aviso{color:var(--tx2);font-size:14px}
+.ver{color:var(--tx2);font-size:11px;margin:10px 0 0;text-align:center}
 .pie{color:var(--tx2);font-size:13px;margin:18px 2px;text-align:center}
 .fotoIng{width:100%;border-radius:10px;margin-top:8px}
 .item{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--bd)}
@@ -68,7 +69,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin:10px 0}
 </style>
 </head>
 <body>
-<header><h1>Lactosa</h1><small>Escáner de códigos de barras · criterio estricto · v<span id="ver"></span></small></header>
+<header><h1>Lactosa</h1><small>criterio estricto</small></header>
 <div id="avisoV" class="avisoV oculto"><span>Nueva versión disponible.</span><button class="btn mini" id="btnRecargar">Actualizar</button></div>
 <main>
 
@@ -132,9 +133,9 @@ label.chk{display:flex;gap:8px;align-items:center;margin:10px 0}
     <textarea id="txtFallos" class="oculto" aria-label="Texto del registro de fallos" readonly></textarea>
     <p id="fallosMsg" class="aviso" aria-live="polite"></p>
   </div>
-  <p class="pie" id="verPie"></p>
 </section>
 
+<p class="ver" id="ver" aria-label="Versión de la aplicación"></p>
 </main>
 <nav>
   <button data-v="v-scan" class="on"><span>▦</span>Escanear</button>
@@ -142,7 +143,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin:10px 0}
   <button data-v="v-copia"><span>⇅</span>Copia</button>
 </nav>
 
-<script src="motor.js?v=2.2.0"></script>
-<script src="app.js?v=2.2.0"></script>
+<script src="motor.js?v=2.2.1"></script>
+<script src="app.js?v=2.2.1"></script>
 </body>
 </html>
