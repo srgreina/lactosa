@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var VERSION_APP = '2.3.0', FECHA_APP = '20/12/2026';
+  var VERSION_APP = '2.5.0', FECHA_APP = '20/12/2026';
   var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos' };
   var CAMPOS = ['code','product_name','generic_name','brands','labels','labels_tags','ingredients_text','ingredients_text_es','ingredients_text_en','ingredients_text_fr','ingredients_text_de','ingredients_text_it','ingredients_text_pt','ingredients_tags','allergens','allergens_tags','traces','traces_tags','categories_tags','states_tags','last_modified_t','image_front_small_url','image_ingredients_url'].join(',');
   var estado = { ean: null, p: null, res: null, manualTxt: null, manual: false };
@@ -19,7 +19,7 @@
   var MAX_FALLOS = 200;
   var TIPOS = {
     error_js: 'Error interno', red_off: 'Open Food Facts no responde', sin_ficha: 'Producto sin ficha', camara: 'Cámara',
-    foto_codigo: 'Foto del código ilegible', ocr_fallo: 'OCR fallido', ocr_baja: 'OCR poco seguro', ocr_vacio: 'OCR sin texto',
+    lectura_dudosa: 'Lectura de código dudosa', foto_codigo: 'Foto del código ilegible', ocr_fallo: 'OCR fallido', ocr_baja: 'OCR poco seguro', ocr_vacio: 'OCR sin texto',
     alt_fallo: 'Alternativas: fallo de red', alt_vacio: 'Alternativas: sin resultados', falso_verde: 'Falso verde (debería ser más estricto)',
     falso_rojo: 'Falso rojo (demasiado estricto)'
   };
@@ -83,9 +83,15 @@
     clearTimeout(camIdle);
     camIdle = setTimeout(function () { detenerCamara(); camMsg('Cámara parada tras 90 s sin lecturas, para ahorrar batería.'); }, 90000);
   }
+  var visto = { ean: null, t: 0 };
   function alDetectar(txt) {
     var ean = Motor.validaEAN(txt); if (!ean) return;
     var ahora = Date.now();
+    // Una lectura aislada puede ser un error de la cámara aunque el dígito de control cuadre: se exigen dos lecturas iguales seguidas
+    if (ean !== visto.ean || ahora - visto.t > 2500) {
+      if (visto.ean && ean !== visto.ean && ahora - visto.t <= 2500) reg('lectura_dudosa', 'lecturas distintas seguidas: ' + visto.ean + ' y ' + ean);
+      visto = { ean: ean, t: ahora }; return;
+    }
     if (ean === ultimo.ean && ahora - ultimo.t < 6000) { ultimo.t = ahora; return; } // el mismo producto, aún delante de la cámara
     if (ultimo.ean && ahora - ultimo.t < 1000) return; // enfriamiento entre lecturas distintas
     ultimo = { ean: ean, t: ahora };
@@ -181,7 +187,7 @@
     if (p.states_tags) o.states_tags = p.states_tags.filter(function (t) { return /to-be-completed/.test(t); });
     if (p.ingredients_tags) o.ingredients_tags = p.ingredients_tags.filter(function (t) { return /milk|lact|whey|casein|butter|cream|chees|yogh?urt|dairy|ghee|curd/.test(t); });
     if (p.categories_tags) o.cat = p.categories_tags.slice(-4).filter(function (t) { return /^[a-z]{2}:[a-z0-9-]+$/.test(t); });
-    if (p.categories_tags) o.categories_tags = p.categories_tags.filter(function (t) { return /cooked-hams|sausages|mortadella|sliced-breads|margarines|pates/.test(t); });
+    if (p.categories_tags) o.categories_tags = p.categories_tags.filter(function (t) { return /cooked-hams|sausages|mortadella|sliced-breads|margarines|pates/.test(t) || Motor.CATEGORIAS_SIMPLES.indexOf(t) >= 0; });
     o.last_modified_t = p.last_modified_t;
     if (p._manual) { o._manual = true; o._ocr = !!p._ocr; o._conf = (p._conf == null ? null : p._conf); }
     return o;
@@ -374,6 +380,17 @@
       guardaCache(estado.ean, { product_name: estado.nombre, ingredients_text: txt, labels_tags: estado.claim ? ['en:no-lactose'] : [], last_modified_t: Math.floor(Date.now() / 1000), _manual: true, _ocr: estado.ocrTxt != null, _conf: igual ? estado.ocrConf : null });
       apuntaHistorial();
     }
+  });
+
+  // Producto básico marcado a mano (aceite, vino, vinagre, zumo…): se guarda como ficha propia y sale verde la próxima vez
+  $('btnBasico').addEventListener('click', function () {
+    var sel = $('tipoBasico'), tag = sel.value, nombre = $('nomManual').value.trim() || sel.options[sel.selectedIndex].text;
+    var ficha = { product_name: nombre, ingredients_text: '', categories_tags: [tag], last_modified_t: Math.floor(Date.now() / 1000), _manual: true };
+    estado.p = ficha; estado.manual = false; estado.nombre = nombre;
+    if (estado.ean) guardaCache(estado.ean, ficha);
+    estado.res = analizarEstado();
+    $('manual').classList.add('oculto');
+    pintaResultado(); apuntaHistorial();
   });
 
   // ---------- entrada manual del código ----------

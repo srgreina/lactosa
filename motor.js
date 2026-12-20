@@ -70,6 +70,29 @@
   var RE_CREMA_AMBIGUA = /(?:^|\s)crema(?=\s|$)/;
 
   // Categorías de OFF donde la lactosa oculta es frecuente
+  // Productos básicos de un solo ingrediente: no llevan lácteos aunque la ficha esté vacía o sea antigua.
+  var PALABRAS_SIMPLES = {};
+  ('aceite aceites oliva virgen extra girasol maiz soja colza coco sesamo pepita uva suave intenso arbequina picual hojiblanca cornicabra ' +
+   'sal marina yodada fina gruesa escamas rosa himalaya ' +
+   'agua mineral natural manantial ' +
+   'azucar blanco moreno blanquilla glass cana ' +
+   'vinagre vino tinto modena manzana jerez ' +
+   'miel flores azahar romero eucalipto milflores ' +
+   'arroz redondo largo basmati integral bomba ' +
+   'huevo huevos cafe te en grano molido ' +
+   'trigo harina semola durum pasta lentejas garbanzos alubias judias almendras nueces avellanas cacahuetes pistachos pipas ' +
+   'pimienta pimenton oregano comino canela laurel tomate atun bonito ' +
+   'zumo zumos exprimido naranja limon manzana pina melocoton uva uvas mosto fruta frutas concentrado concentrada base cerveza malta cebada lupulo ' +
+   'de del la el y e a con').split(' ').forEach(function (w) { PALABRAS_SIMPLES[w] = 1; });
+  var CATEGORIAS_SIMPLES = ['en:olive-oils', 'en:vegetable-oils', 'en:salts', 'en:waters', 'en:mineral-waters', 'en:spring-waters', 'en:sugars',
+    'en:vinegars', 'en:honeys', 'en:rices', 'en:eggs', 'en:coffees', 'en:teas',
+    'en:wines', 'en:beers', 'en:spirits', 'en:fruit-juices', 'en:orange-juices', 'en:fruit-and-vegetable-juices'];
+  var RE_NO_SIMPLE = /sabor|aroma|mezcla|crema|cream|baileys|licor|smoothie|batido|salsa|mantequilla|queso|leche|nata|yogur|lact|chocolate|galleta|\bcon\b/;
+  function soloPalabrasSimples(t, crudo) {
+    if (String(crudo).split(/[,;:.()\[\]]/).filter(function (x) { return /[a-z]/i.test(x); }).length > 1) return false; // un solo ingrediente
+    var w = norm(t).split(/[^a-z]+/).filter(Boolean);
+    return w.length > 0 && w.length <= 12 && w.every(function (x) { return PALABRAS_SIMPLES[x] === 1; });
+  }
   var CATEGORIAS_DUDOSAS = ['en:cooked-hams', 'en:sausages', 'en:mortadella', 'en:sliced-breads', 'en:margarines', 'en:pates'];
 
   // Tokens para etiquetas de ingredientes de OFF
@@ -240,7 +263,14 @@
       avisos.push('Se declara «sin lactosa».');
     }
 
-    if (!hayTexto) amarillos.push('La ficha no tiene lista de ingredientes.');
+    var tagsCat = p.categories_tags || [], nombreSimple = norm([p.product_name, p.generic_name].join(' '));
+    var catSimple = tagsCat.some(function (c) { return CATEGORIAS_SIMPLES.indexOf(c) >= 0; }) &&
+      !tagsCat.some(function (c) { return CATEGORIAS_DUDOSAS.indexOf(c) >= 0; }) && !RE_NO_SIMPLE.test(nombreSimple);
+    var basico = hayTexto ? soloPalabrasSimples(ingSinClaim, sinTrazas) : catSimple; // lista simple, o ficha vacía de un producto básico por categoría
+    if (!hayTexto) {
+      if (catSimple) avisos.push('La ficha no trae ingredientes, pero es un producto básico (aceite, vinagre, vino, cerveza, destilado, zumo, sal, agua, azúcar, miel, arroz, huevos, café o té). Si lleva aromas o mezclas, mira el envase.');
+      else amarillos.push('La ficha no tiene lista de ingredientes.');
+    }
     var estados = p.states_tags || [];
     if (estados.indexOf('en:ingredients-to-be-completed') >= 0 || estados.indexOf('en:to-be-completed') >= 0 && !hayTexto) {
       amarillos.push('Ingredientes marcados como «por completar» en la ficha.');
@@ -250,10 +280,11 @@
     if (RE_E966.test(ingLimpio)) amarillos.push('Contiene lactitol / E966 (derivado de la lactosa).');
     if (RE_BAJO.test(cabecera) || RE_BAJO.test(ingLimpio)) amarillos.push('«Bajo en lactosa» no es «sin lactosa».');
     if (RE_CREMA_AMBIGUA.test(ingSinClaim)) amarillos.push('Ingrediente «crema» sin detallar (puede ser de leche).');
-    if (!opciones.manual && p.last_modified_t) {
+    if (!opciones.manual && p.last_modified_t && !basico) {
       var dias = (ahora / 1000 - Number(p.last_modified_t)) / 86400;
       if (dias > DIAS_FICHA_ANTIGUA) amarillos.push('Ficha sin actualizar desde hace ' + Math.round(dias / 365 * 10) / 10 + ' años: la receta pudo cambiar.');
     }
+    if (tagsCat.indexOf('en:wines') >= 0) avisos.push('Vino: la leche o la caseína usadas como clarificante solo deben declararse si se detectan en el vino final, así que pueden quedar sin indicar. Comprueba que la etiqueta no diga «leche», «productos lácteos» ni «caseína».');
     var cats = (p.categories_tags || []).filter(function (c) { return CATEGORIAS_DUDOSAS.indexOf(c) >= 0; });
     if (cats.length) amarillos.push('Categoría con lactosa oculta frecuente (jamón cocido, embutido, pan de molde, margarina…): revisa el envase.');
     if (/aroma|sabor|flavou?r|arome|aroma/.test(ingLimpio)) {
@@ -273,7 +304,7 @@
     } else {
       res.nivel = 'verde';
       res.titulo = hayLacteo ? 'Apto (declarado sin lactosa)' : 'Sin lácteos en la ficha';
-      motivos.push(hayLacteo ? 'Declarado sin lactosa y sin otras señales de duda.' : 'Ingredientes completos, sin lácteos ni trazas.');
+      motivos.push(hayLacteo ? 'Declarado sin lactosa y sin otras señales de duda.' : (!hayTexto ? 'Producto básico de un solo ingrediente, sin señales de lácteos.' : 'Ingredientes completos, sin lácteos ni trazas.'));
     }
     return aplicaMarca(res, opciones, p);
   }
@@ -326,5 +357,5 @@
     return ((10 - (suma % 10)) % 10) === ctrl ? c : null;
   }
 
-  return { analiza: analiza, validaEAN: validaEAN, hash: hash, setExtras: setExtras, aGrisContraste: aGrisContraste, _sospechosas: sospechosas, DIAS_FICHA_ANTIGUA: DIAS_FICHA_ANTIGUA, _buscaLacteos: buscaLacteos, _limpia: limpia };
+  return { CATEGORIAS_SIMPLES: CATEGORIAS_SIMPLES, analiza: analiza, validaEAN: validaEAN, hash: hash, setExtras: setExtras, aGrisContraste: aGrisContraste, _sospechosas: sospechosas, DIAS_FICHA_ANTIGUA: DIAS_FICHA_ANTIGUA, _buscaLacteos: buscaLacteos, _limpia: limpia };
 });

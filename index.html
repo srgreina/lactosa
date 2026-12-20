@@ -69,6 +69,7 @@ ul.mot li{margin:4px 0}
 label.chk{display:flex;gap:8px;align-items:center;margin:10px 0}
 .oculto{display:none!important}
 .avisoV{position:sticky;top:0;z-index:5;background:#f2b705;color:#2a2100;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+select{font:inherit;padding:10px 8px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);min-height:44px;min-width:0}
 .alts{margin-top:8px}
 :root{color-scheme:light dark;accent-color:var(--ac)}
 ::selection{background:var(--ac);color:var(--card)}
@@ -112,6 +113,17 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
     <textarea id="ingManual" aria-label="Ingredientes del envase" placeholder="Ingredientes…" style="margin-top:8px"></textarea>
     <label class="chk"><input type="checkbox" id="claimManual"> El envase dice «sin lactosa»</label>
     <button class="btn" id="btnManual">Analizar</button>
+    <p class="aviso" style="margin-top:14px">¿Es un producto básico de un solo ingrediente, sin lista en el envase?</p>
+    <div class="fila">
+      <select id="tipoBasico" aria-label="Tipo de producto básico">
+        <option value="en:olive-oils">Aceite de oliva</option><option value="en:vegetable-oils">Otro aceite vegetal</option><option value="en:vinegars">Vinagre</option>
+        <option value="en:wines">Vino</option><option value="en:beers">Cerveza</option><option value="en:spirits">Destilado (whisky, ron, ginebra…)</option>
+        <option value="en:fruit-juices">Zumo 100 % fruta</option><option value="en:waters">Agua</option><option value="en:salts">Sal</option>
+        <option value="en:sugars">Azúcar</option><option value="en:honeys">Miel</option><option value="en:rices">Arroz</option>
+        <option value="en:eggs">Huevos</option><option value="en:coffees">Café</option><option value="en:teas">Té</option>
+      </select>
+      <button class="btn sec" id="btnBasico">Es básico, sin lácteos</button>
+    </div>
   </div>
   <p class="pie">Ayuda orientativa. Las fichas son colaborativas y las recetas cambian: comprueba siempre el envase.</p>
 </section>
@@ -158,7 +170,7 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
   <button data-v="v-copia"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></span>Copia</button>
 </nav>
 
-<script src="motor.js?v=2.3.0"></script>
-<script src="app.js?v=2.3.0"></script>
+<script src="motor.js?v=2.5.0"></script>
+<script src="app.js?v=2.5.0"></script>
 </body>
 </html>
