@@ -260,7 +260,7 @@
         amarillos.push('Se declara «sin lactosa» pero «lactosa» aparece como ingrediente: contradictorio, revisa el envase.');
       }
     } else if (claim) {
-      avisos.push('Se declara «sin lactosa».');
+      avisos.push('Se declara «sin lactosa» (en España, menos de 0,01 %). Comprueba el envase.');
     }
 
     var tagsCat = p.categories_tags || [], nombreSimple = norm([p.product_name, p.generic_name].join(' '));
@@ -350,6 +350,14 @@
   /** Valida EAN-13 / EAN-8 / UPC-A (12) / UPC-E no (se lee ya expandido). Devuelve el código normalizado o null. */
   function validaEAN(entrada) {
     var c = String(entrada || '').replace(/\D/g, '');
+    if (c.length === 14) { // GTIN-14: se valida y se pasa al EAN-13 de la unidad
+      var d14 = c.split('').map(Number), k14 = d14.pop(), s14 = 0;
+      d14.reverse().forEach(function (x, i) { s14 += x * (i % 2 === 0 ? 3 : 1); });
+      if (((10 - (s14 % 10)) % 10) !== k14) return null;
+      var base = c.slice(1, 13), t = 0;
+      base.split('').reverse().forEach(function (x, i) { t += Number(x) * (i % 2 === 0 ? 3 : 1); });
+      c = base + ((10 - (t % 10)) % 10);
+    }
     if (c.length === 12) c = '0' + c;
     if (c.length !== 13 && c.length !== 8) return null;
     var d = c.split('').map(Number), ctrl = d.pop(), suma = 0;

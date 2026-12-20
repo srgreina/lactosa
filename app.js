@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var VERSION_APP = '2.5.3', FECHA_APP = '20/12/2026';
+  var VERSION_APP = '2.5.4', FECHA_APP = '20/12/2026';
   var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos' };
   var CAMPOS = ['code','product_name','generic_name','brands','labels','labels_tags','ingredients_text','ingredients_text_es','ingredients_text_en','ingredients_text_fr','ingredients_text_de','ingredients_text_it','ingredients_text_pt','ingredients_tags','allergens','allergens_tags','traces','traces_tags','categories_tags','states_tags','last_modified_t','image_front_small_url','image_ingredients_url'].join(',');
   var estado = { ean: null, p: null, res: null, manualTxt: null, manual: false };
@@ -231,12 +231,28 @@
   }
 
   // ---------- Open Food Facts ----------
+  // OFF limita las lecturas (15/min por IP) y a veces está saturado: se reintenta con espera creciente y se distingue la causa
+  var ESPERAS = window.__lactosaEsperas || [1000, 3000];
   function obtener(ean) {
-    var ctl = new AbortController(); var to = setTimeout(function () { ctl.abort(); }, 10000);
-    return fetch('https://world.openfoodfacts.org/api/v2/product/' + ean + '.json?fields=' + CAMPOS, { signal: ctl.signal })
-      .then(function (r) { clearTimeout(to); if (!r.ok && r.status !== 404) throw new Error('http ' + r.status); return r.json(); })
-      .then(function (j) { return { p: (j && j.status === 1 && j.product) ? j.product : null }; })
-      .catch(function () { clearTimeout(to); return { error: true }; });
+    function una() {
+      var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 8000);
+      return fetch('https://world.openfoodfacts.org/api/v2/product/' + ean + '.json?fields=' + CAMPOS, { signal: ctl.signal })
+        .then(function (r) {
+          clearTimeout(to);
+          if (r.status === 429 || r.status >= 500) { var e = new Error('http ' + r.status); e.motivo = 'saturado'; throw e; }
+          if (!r.ok && r.status !== 404) { var e2 = new Error('http ' + r.status); e2.motivo = 'otro'; e2.sinReintento = true; throw e2; }
+          return r.json();
+        })
+        .then(function (j) { return { p: (j && j.status === 1 && j.product) ? j.product : null }; }, function (e) { clearTimeout(to); throw e; });
+    }
+    function intento(n) {
+      return una().catch(function (e) {
+        var sinRed = navigator.onLine === false;
+        if (sinRed || e.sinReintento || n >= ESPERAS.length) return { error: true, motivo: sinRed ? 'sinred' : (e.motivo || 'red') };
+        return new Promise(function (ok) { setTimeout(ok, ESPERAS[n]); }).then(function () { return intento(n + 1); });
+      });
+    }
+    return intento(0);
   }
 
   // Veredicto actual a partir del estado (ficha de la base, ficha online o texto manual)
@@ -269,9 +285,9 @@
     obtener(ean).then(function (o) {
       if (estado.ean !== ean || estado.manual) return; // mientras tanto se escaneó otro o se analizó a mano
       if (o.error) {
-        reg('red_off', c ? 'usada la base propia' : 'sin datos guardados', ean);
-        if (c) { estado.res = analizarEstado(); estado.res.avisos.unshift('Sin conexión: datos de la base propia del ' + fechaES(c.t) + '.'); pintaResultado(true); }
-        else muestraError(ean);
+        reg('red_off', (o.motivo || 'red') + ' · ' + (c ? 'usada la base propia' : 'sin datos guardados'), ean);
+        if (c) { estado.res = analizarEstado(); estado.res.avisos.unshift((o.motivo === 'saturado' ? 'Open Food Facts está saturado' : 'Sin conexión') + ': datos de la base propia del ' + fechaES(c.t) + '.'); pintaResultado(true); }
+        else muestraError(ean, o.motivo);
         return;
       }
       if (c && c.p._manual) { // la versión a mano manda sobre la de Open Food Facts
@@ -287,11 +303,11 @@
       if (!estado.p) abreManual();
     });
   }
-  function muestraError(ean) {
+  function muestraError(ean, motivo) {
     var r = $('resultado'); r.innerHTML = '';
-    var b = div('banner amarillo'); var ic = div('ico'); ic.appendChild(icono('amarillo')); b.appendChild(ic); b.appendChild(el('h2', 'No se pudo consultar')); r.appendChild(b);
+    var b = div('banner amarillo'); var ic = div('ico'); ic.appendChild(icono('amarillo')); b.appendChild(ic); b.appendChild(el('h2', motivo === 'saturado' ? 'Servidor ocupado' : (motivo === 'sinred' ? 'Sin conexión' : 'No se pudo consultar'))); r.appendChild(b);
     var c = div('card');
-    c.appendChild(el('p', 'Sin conexión o Open Food Facts no responde. No hay datos guardados de este producto. Mientras tanto, lee el envase.'));
+    c.appendChild(el('p', (motivo === 'saturado' ? 'Open Food Facts está saturado (límite de consultas). Espera un minuto y reintenta.' : (motivo === 'sinred' ? 'El móvil no tiene conexión.' : 'Open Food Facts no responde.')) + ' No hay datos guardados de este producto. Mientras tanto, lee el envase.'));
     var bt = el('button', 'Reintentar'); bt.className = 'btn'; bt.onclick = function () { buscar(ean); };
     c.appendChild(bt);
     var bm = el('button', 'Analizar ingredientes a mano'); bm.className = 'btn sec'; bm.style.marginTop = '8px'; bm.onclick = abreManual;
@@ -331,6 +347,11 @@
     res.motivos.forEach(function (m) { ul.appendChild(el('li', m)); });
     c.appendChild(ul);
     res.avisos.forEach(function (a) { var pp = el('p', a); pp.className = 'aviso'; c.appendChild(pp); });
+    if (!p && !estado.manual && estado.ean) {
+      var ad = el('a', 'Completar o añadir en Open Food Facts'); ad.className = 'btn sec enlace';
+      ad.href = 'https://world.openfoodfacts.org/product/' + estado.ean; ad.target = '_blank'; ad.rel = 'noopener noreferrer';
+      c.appendChild(ad);
+    }
 
     if (p && /^https:\/\//.test(p.image_ingredients_url || '')) {
       var bf = el('button', 'Ver foto de los ingredientes'); bf.className = 'btn sec'; bf.style.marginTop = '8px';
@@ -635,7 +656,7 @@
       destino.innerHTML = '';
       salida.sort(function (a, b) { return ((a.r.nivel === 'verde' ? 0 : 2) + (a.tienda ? 0 : 1)) - ((b.r.nivel === 'verde' ? 0 : 2) + (b.tienda ? 0 : 1)); });
       if (!salida.length) { reg('alt_vacio', (cats[cats.length - 1] || ''), ean); destino.appendChild(el('p', 'No hay alternativas declaradas sin lactosa en esta categoría en Open Food Facts.')).className = 'aviso'; return; }
-      destino.appendChild(el('p', 'Alternativas (toca una para verla completa). Comprueba siempre el envase.')).className = 'aviso';
+      destino.appendChild(el('p', 'Alternativas (toca una para verla completa). Mercadona no publica listas de alérgenos: confirma siempre en la etiqueta del envase.')).className = 'aviso';
       salida.slice(0, 8).forEach(function (x) {
         var f = div('item'); f.appendChild(div('dot ' + x.r.nivel));
         var t = div('t'); t.appendChild(el('b', x.p.product_name || x.p.generic_name || 'Producto sin nombre'));
