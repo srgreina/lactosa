@@ -1,8 +1,8 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var VERSION_APP = '2.5.4', FECHA_APP = '20/12/2026';
-  var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos' };
+  var VERSION_APP = '2.6.0', FECHA_APP = '20/12/2026';
+  var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos', aj: 'lac.aj', intro: 'lac.intro' };
   var CAMPOS = ['code','product_name','generic_name','brands','labels','labels_tags','ingredients_text','ingredients_text_es','ingredients_text_en','ingredients_text_fr','ingredients_text_de','ingredients_text_it','ingredients_text_pt','ingredients_tags','allergens','allergens_tags','traces','traces_tags','categories_tags','states_tags','last_modified_t','image_front_small_url','image_ingredients_url'].join(',');
   var estado = { ean: null, p: null, res: null, manualTxt: null, manual: false };
   var reader = null;
@@ -61,6 +61,17 @@
     if (document.hidden) { reanudar = !!camStream && $('chkCont').checked; detenerCamara(); }
     else if (reanudar) { reanudar = false; if ($('v-scan').classList.contains('activa')) iniciarCamara(); }
   });
+
+  // ---------- ajustes de escaneo (se recuerdan en el móvil) y leyenda de colores ----------
+  (function () {
+    var aj = leer(K.aj, {});
+    $('chkCont').checked = aj.cont !== false; $('chkAuto').checked = !!aj.auto;
+    function guardaAj() { guardar(K.aj, { cont: $('chkCont').checked, auto: $('chkAuto').checked }); }
+    $('chkCont').addEventListener('change', guardaAj); $('chkAuto').addEventListener('change', guardaAj);
+    if (!leer(K.intro, false)) $('intro').classList.remove('oculto');
+    $('btnIntro').addEventListener('click', function () { guardar(K.intro, true); $('intro').classList.add('oculto'); });
+    $('btnLeyenda').addEventListener('click', function () { $('intro').classList.remove('oculto'); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {} });
+  })();
 
   // ---------- cámara (lector nativo si existe; ZXing de respaldo) ----------
   var camStream = null, camToken = 0, camTimer = null, camIdle = null, reader = null, ultimo = { ean: null, t: 0 };
@@ -167,6 +178,7 @@
   $('btnCam').addEventListener('click', function () {
     if ($('camBox').style.display === 'block') { detenerCamara(); camMsg(''); } else iniciarCamara();
   });
+  if ($('chkAuto').checked) setTimeout(function () { if ($('v-scan').classList.contains('activa') && !camStream) iniciarCamara(); }, 300);
 
   // Código de barras desde una foto (por si la cámara en vivo no enfoca)
   function leerCodigoDeFoto(file) {
@@ -353,21 +365,22 @@
       c.appendChild(ad);
     }
 
+    var mas = el('details'); mas.className = 'mas'; mas.appendChild(el('summary', 'Más opciones'));
     if (p && /^https:\/\//.test(p.image_ingredients_url || '')) {
       var bf = el('button', 'Ver foto de los ingredientes'); bf.className = 'btn sec'; bf.style.marginTop = '8px';
       bf.onclick = function () {
         var ex = c.querySelector('.fotoIng'); if (ex) { ex.remove(); bf.textContent = 'Ver foto de los ingredientes'; return; }
-        var f = el('img'); f.className = 'fotoIng'; f.src = p.image_ingredients_url; f.alt = 'Ingredientes del envase'; c.appendChild(f); bf.textContent = 'Ocultar foto';
+        var f = el('img'); f.className = 'fotoIng'; f.src = p.image_ingredients_url; f.alt = 'Ingredientes del envase'; mas.appendChild(f); bf.textContent = 'Ocultar foto';
       };
-      c.appendChild(bf);
+      mas.appendChild(bf);
     }
     if (p && p._manual && estado.ean) {
       var bo = el('button', 'Olvidar la versión manual'); bo.className = 'btn sec'; bo.style.marginTop = '8px';
       bo.onclick = function () { var cc = cacheBD(); delete cc[estado.ean]; guardar(K.cache, cc); buscar(estado.ean); };
-      c.appendChild(bo);
+      mas.appendChild(bo);
     }
     if (p) {
-      var bt = el('button', 'Corregir / pegar ingredientes a mano'); bt.className = 'btn sec'; bt.style.marginTop = '8px'; bt.onclick = abreManual; c.appendChild(bt);
+      var bt = el('button', 'Corregir / pegar ingredientes a mano'); bt.className = 'btn sec'; bt.style.marginTop = '8px'; bt.onclick = abreManual; mas.appendChild(bt);
     }
     var cats = catsDe(p);
     if (res.nivel !== 'verde' && cats.length && navigator.onLine !== false) {
@@ -387,7 +400,7 @@
       };
       inf.appendChild(bi);
     });
-    inf.classList.add('inf'); c.appendChild(inf);
+    inf.classList.add('inf'); mas.appendChild(inf); c.appendChild(mas);
     box.appendChild(c);
 
     if (estado.ean) {
