@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var VERSION_APP = '2.5.0', FECHA_APP = '20/12/2026';
+  var VERSION_APP = '2.5.1', FECHA_APP = '20/12/2026';
   var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos' };
   var CAMPOS = ['code','product_name','generic_name','brands','labels','labels_tags','ingredients_text','ingredients_text_es','ingredients_text_en','ingredients_text_fr','ingredients_text_de','ingredients_text_it','ingredients_text_pt','ingredients_tags','allergens','allergens_tags','traces','traces_tags','categories_tags','states_tags','last_modified_t','image_front_small_url','image_ingredients_url'].join(',');
   var estado = { ean: null, p: null, res: null, manualTxt: null, manual: false };

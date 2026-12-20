@@ -66,7 +66,8 @@ ul.mot li{margin:4px 0}
 .item .t{flex:1;min-width:0}.item .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .item .t small{color:var(--tx2)}
 .vista>h2{margin:18px 2px 4px;font-size:15px;color:var(--tx2);text-transform:uppercase;letter-spacing:.04em}
-label.chk{display:flex;gap:8px;align-items:center;margin:10px 0}
+label.chk{display:flex;gap:10px;align-items:center;margin:10px 0;min-height:44px}
+label.chk input{width:22px;height:22px;flex:none;margin:0}
 .oculto{display:none!important}
 .avisoV{position:sticky;top:0;z-index:5;background:#f2b705;color:#2a2100;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 select{font:inherit;padding:10px 8px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);min-height:44px;min-width:0}
@@ -80,6 +81,8 @@ select{font:inherit;padding:10px 8px;border:1px solid var(--bd);border-radius:10
 .btn:disabled{opacity:.55}
 nav button:active{background:var(--bd)}
 h1,h2,.prod b{text-wrap:balance}
+button,select,label{touch-action:manipulation}
+html{-webkit-text-size-adjust:100%}
 small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
@@ -97,7 +100,7 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
   <label class="chk"><input type="checkbox" id="chkCont" checked> Escaneo continuo: la cámara sigue abierta tras cada lectura</label>
   <div class="card">
     <form id="formEan" autocomplete="off">
-      <div class="fila"><input id="ean" aria-label="Código de barras" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="O escribe el código (13 u 8 dígitos)"><button class="btn mini" style="flex:0 0 auto">Buscar</button></div>
+      <div class="fila"><input id="ean" aria-label="Código de barras" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="Escribe el código de barras"><button class="btn mini" style="flex:0 0 auto">Buscar</button></div>
     </form>
   </div>
   <div class="fila"><button class="btn sec" id="btnFoto"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg> Leer ingredientes con foto</button></div>
@@ -170,7 +173,7 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
   <button data-v="v-copia"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></span>Copia</button>
 </nav>
 
-<script src="motor.js?v=2.5.0"></script>
-<script src="app.js?v=2.5.0"></script>
+<script src="motor.js?v=2.5.1"></script>
+<script src="app.js?v=2.5.1"></script>
 </body>
 </html>
