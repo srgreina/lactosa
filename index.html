@@ -42,7 +42,7 @@ button.btn,input,textarea{font:inherit}
 .btn.peq{font-size:14px;padding:10px 8px}
 input[type=text],input[type=search],input[inputmode],textarea{width:100%;border:1px solid var(--bd);border-radius:10px;padding:12px;background:var(--bg);color:var(--tx)}
 textarea{min-height:120px}
-#camBox{position:relative;background:#000;border-radius:14px;overflow:hidden;display:none;aspect-ratio:16/9;max-height:36vh}
+#camBox{position:relative;background:#000;border-radius:14px;overflow:hidden;display:none;aspect-ratio:16/9;max-height:30vh}
 #camBox video{width:100%;height:100%;object-fit:cover}
 #camBox .marco{position:absolute;inset:25% 10%;border:3px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
 #camMsg{color:var(--tx2);font-size:14px;margin:6px 2px;min-height:20px}
@@ -95,17 +95,6 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
 <section id="v-scan" class="vista activa">
   <div id="camBox"><video id="video" playsinline muted autoplay></video><div class="marco"></div></div>
   <div id="camMsg"></div>
-  <div class="fila"><button class="btn" id="btnCam">Activar cámara</button><button class="btn sec" id="btnFotoCod">Foto del código</button></div>
-  <input type="file" id="fotoCod" accept="image/*" capture="environment" class="oculto" aria-label="Foto del código de barras">
-  <label class="chk"><input type="checkbox" id="chkCont" checked> Escaneo continuo: la cámara sigue abierta tras cada lectura</label>
-  <div class="card">
-    <form id="formEan" autocomplete="off">
-      <div class="fila"><input id="ean" aria-label="Código de barras" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="Escribe el código de barras"><button class="btn mini" style="flex:0 0 auto">Buscar</button></div>
-    </form>
-  </div>
-  <div class="fila"><button class="btn sec" id="btnFoto"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg> Leer ingredientes con foto</button></div>
-  <input type="file" id="fotoCam" accept="image/*" capture="environment" class="oculto">
-  <input type="file" id="fotoGal" accept="image/*" class="oculto">
   <div id="resultado" aria-live="polite"></div>
   <div id="manual" class="card oculto">
     <b>Analizar ingredientes a mano</b>
@@ -128,6 +117,17 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
       <button class="btn sec" id="btnBasico">Es básico, sin lácteos</button>
     </div>
   </div>
+  <div class="fila"><button class="btn" id="btnCam">Activar cámara</button><button class="btn sec" id="btnFotoCod">Foto del código</button></div>
+  <input type="file" id="fotoCod" accept="image/*" capture="environment" class="oculto" aria-label="Foto del código de barras">
+  <label class="chk"><input type="checkbox" id="chkCont" checked> Escaneo continuo: la cámara sigue abierta tras cada lectura</label>
+  <div class="card">
+    <form id="formEan" autocomplete="off">
+      <div class="fila"><input id="ean" aria-label="Código de barras" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="Escribe el código de barras"><button class="btn mini" style="flex:0 0 auto">Buscar</button></div>
+    </form>
+  </div>
+  <div class="fila"><button class="btn sec" id="btnFoto"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg> Leer ingredientes con foto</button></div>
+  <input type="file" id="fotoCam" accept="image/*" capture="environment" class="oculto">
+  <input type="file" id="fotoGal" accept="image/*" class="oculto">
   <p class="pie">Ayuda orientativa. Las fichas son colaborativas y las recetas cambian: comprueba siempre el envase.</p>
 </section>
 
@@ -173,7 +173,7 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
   <button data-v="v-copia"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></span>Copia</button>
 </nav>
 
-<script src="motor.js?v=2.5.1"></script>
-<script src="app.js?v=2.5.1"></script>
+<script src="motor.js?v=2.5.2"></script>
+<script src="app.js?v=2.5.2"></script>
 </body>
 </html>

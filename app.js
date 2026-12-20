@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var VERSION_APP = '2.5.1', FECHA_APP = '20/12/2026';
+  var VERSION_APP = '2.5.2', FECHA_APP = '20/12/2026';
   var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos' };
   var CAMPOS = ['code','product_name','generic_name','brands','labels','labels_tags','ingredients_text','ingredients_text_es','ingredients_text_en','ingredients_text_fr','ingredients_text_de','ingredients_text_it','ingredients_text_pt','ingredients_tags','allergens','allergens_tags','traces','traces_tags','categories_tags','states_tags','last_modified_t','image_front_small_url','image_ingredients_url'].join(',');
   var estado = { ean: null, p: null, res: null, manualTxt: null, manual: false };
@@ -56,7 +56,11 @@
       if (b.dataset.v === 'v-copia') { $('copiaMsg').textContent = ''; pintaFallos(); }
     });
   });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) detenerCamara(); });
+  var reanudar = false; // iPhone: al volver de otra app la cámara se reanuda sola si estaba en escaneo continuo
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { reanudar = !!camStream && $('chkCont').checked; detenerCamara(); }
+    else if (reanudar) { reanudar = false; if ($('v-scan').classList.contains('activa')) iniciarCamara(); }
+  });
 
   // ---------- cámara (lector nativo si existe; ZXing de respaldo) ----------
   var camStream = null, camToken = 0, camTimer = null, camIdle = null, reader = null, ultimo = { ean: null, t: 0 };
@@ -127,7 +131,7 @@
     detenerCamara();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg('Este navegador no permite usar la cámara. Escribe el código a mano o usa «Foto del código».'); return; }
     var token = ++camToken; ultimo = { ean: null, t: 0 };
-    $('camBox').style.display = 'block'; $('btnCam').textContent = 'Parar cámara'; camMsg('Iniciando cámara…');
+    $('camBox').style.display = 'block'; $('btnCam').textContent = 'Parar cámara'; camMsg('Iniciando cámara…'); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }).then(function (stream) {
       if (token !== camToken) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       camStream = stream;
@@ -354,7 +358,7 @@
       if (marca) { var bq = el('button', 'Quitar de la lista'); bq.className = 'btn sec'; bq.onclick = function () { quitar(estado.ean); }; a.appendChild(bq); }
       box.appendChild(a);
     }
-    if (!sinScroll && !camStream) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!sinScroll) { if (!camStream) box.scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); }
   }
 
   function marcar(est) {
