@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var VERSION_APP = '2.2.1', FECHA_APP = '20/12/2026';
+  var VERSION_APP = '2.3.0', FECHA_APP = '20/12/2026';
   var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos' };
   var CAMPOS = ['code','product_name','generic_name','brands','labels','labels_tags','ingredients_text','ingredients_text_es','ingredients_text_en','ingredients_text_fr','ingredients_text_de','ingredients_text_it','ingredients_text_pt','ingredients_tags','allergens','allergens_tags','traces','traces_tags','categories_tags','states_tags','last_modified_t','image_front_small_url','image_ingredients_url'].join(',');
   var estado = { ean: null, p: null, res: null, manualTxt: null, manual: false };
@@ -257,7 +257,7 @@
   }
   function muestraError(ean) {
     var r = $('resultado'); r.innerHTML = '';
-    var b = div('banner amarillo'); b.appendChild(div('ico', '⚠')); b.appendChild(el('h2', 'No se pudo consultar')); r.appendChild(b);
+    var b = div('banner amarillo'); var ic = div('ico'); ic.appendChild(icono('amarillo')); b.appendChild(ic); b.appendChild(el('h2', 'No se pudo consultar')); r.appendChild(b);
     var c = div('card');
     c.appendChild(el('p', 'Sin conexión o Open Food Facts no responde. No hay datos guardados de este producto. Mientras tanto, lee el envase.'));
     var bt = el('button', 'Reintentar'); bt.className = 'btn'; bt.onclick = function () { buscar(ean); };
@@ -267,15 +267,23 @@
   }
 
   // ---------- pintado ----------
+  var ICONOS = {
+    verde: 'M5 13l4 4L19 7', rojo: 'M6 6l12 12M18 6L6 18', amarillo: 'M12 4L2.8 20h18.4L12 4zM12 10v4.5M12 17.5h.01',
+    bandera: 'M5 21V4M5 5h12l-2 4 2 4H5', ok: 'M5 13l4 4L19 7'
+  };
+  function icono(n) {
+    var NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg'), pa = document.createElementNS(NS, 'path');
+    sv.setAttribute('viewBox', '0 0 24 24'); sv.setAttribute('class', 'i'); sv.setAttribute('aria-hidden', 'true'); sv.setAttribute('focusable', 'false');
+    pa.setAttribute('d', ICONOS[n]); sv.appendChild(pa); return sv;
+  }
   function el(tag, txt) { var e = document.createElement(tag); if (txt != null) e.textContent = txt; return e; }
   function div(cls, txt) { var e = el('div', txt); e.className = cls || ''; return e; }
-  var ICO = { verde: '✔', amarillo: '⚠', rojo: '✖' };
   var TXT = { verde: 'APTO', amarillo: 'DUDOSO', rojo: 'NO APTO' };
 
   function pintaResultado(sinScroll) {
     var res = estado.res, p = estado.p, box = $('resultado'); box.innerHTML = '';
     var b = div('banner ' + res.nivel);
-    b.appendChild(div('ico', ICO[res.nivel]));
+    var ic = div('ico'); ic.appendChild(icono(res.nivel)); b.appendChild(ic);
     b.appendChild(el('h2', TXT[res.nivel] + ' · ' + res.titulo));
     box.appendChild(b);
 
@@ -316,12 +324,12 @@
       c.appendChild(ba); c.appendChild(zona);
     }
     var inf = div('fila'); inf.style.marginTop = '8px';
-    [['falso_verde', '⚑ Debería ser más estricto'], ['falso_rojo', '⚑ Es demasiado estricto']].forEach(function (x) {
-      var bi = el('button', x[1]); bi.className = 'btn sec peq'; bi.setAttribute('aria-label', 'Informar de fallo: ' + x[1].slice(2));
+    [['falso_verde', 'Debería ser más estricto'], ['falso_rojo', 'Es demasiado estricto']].forEach(function (x) {
+      var bi = el('button', x[1]); bi.className = 'btn sec peq'; bi.insertBefore(icono('bandera'), bi.firstChild); bi.setAttribute('aria-label', 'Informar de fallo: ' + x[1]);
       bi.onclick = function () {
         var txt = (p && (p.ingredients_text_es || p.ingredients_text)) || estado.manualTxt || '';
         reg(x[0], 'marcado a mano', estado.ean, { nombre: nombre, nivel: res.nivel + ' · ' + res.titulo, ing: txt });
-        bi.textContent = '✔ Anotado en el registro'; bi.disabled = true;
+        bi.textContent = 'Anotado en el registro'; bi.insertBefore(icono('ok'), bi.firstChild); bi.disabled = true;
         var o = c.querySelector('.fila.inf'); if (o) o.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
       };
       inf.appendChild(bi);

@@ -26,7 +26,11 @@ main{padding:12px 14px calc(88px + env(safe-area-inset-bottom));max-width:640px;
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;border:0;background:none;color:var(--tx2);padding:12px 4px;font-size:13px}
 nav button.on{color:var(--ac);font-weight:700}
-nav button span{display:block;font-size:22px}
+nav button span{display:flex;justify-content:center;margin-bottom:2px}
+nav button{min-height:56px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-5px}
+.btn svg.i{width:20px;height:20px;margin-right:4px}
+.banner svg.i{width:48px;height:48px;stroke-width:2.5}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
 button.btn,input,textarea{font:inherit}
 .btn{border:0;border-radius:10px;padding:12px 16px;background:var(--ac);color:#fff;font-weight:600;width:100%}
@@ -44,7 +48,7 @@ textarea{min-height:120px}
 #camMsg{color:var(--tx2);font-size:14px;margin:6px 2px;min-height:20px}
 .banner{border-radius:14px;padding:18px 14px;text-align:center;color:#fff}
 .banner.verde{background:var(--verde)}.banner.rojo{background:var(--rojo)}.banner.amarillo{background:var(--amarillo);color:#2a2100}
-.banner .ico{font-size:44px;line-height:1}
+.banner .ico{line-height:1;display:flex;justify-content:center}
 .banner h2{margin:6px 0 0;font-size:22px}
 .prod{display:flex;gap:12px;align-items:center;margin:12px 0}
 .prod img{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--bd)}
@@ -66,6 +70,17 @@ label.chk{display:flex;gap:8px;align-items:center;margin:10px 0}
 .oculto{display:none!important}
 .avisoV{position:sticky;top:0;z-index:5;background:#f2b705;color:#2a2100;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 .alts{margin-top:8px}
+:root{color-scheme:light dark;accent-color:var(--ac)}
+::selection{background:var(--ac);color:var(--card)}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px;border-radius:6px}
+.banner:focus-visible{outline-offset:-3px}
+.btn{transition:filter .15s,transform .15s;min-height:44px}
+.btn:active{transform:scale(.98);filter:brightness(.92)}
+.btn:disabled{opacity:.55}
+nav button:active{background:var(--bd)}
+h1,h2,.prod b{text-wrap:balance}
+small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -84,14 +99,14 @@ label.chk{display:flex;gap:8px;align-items:center;margin:10px 0}
       <div class="fila"><input id="ean" aria-label="Código de barras" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="O escribe el código (13 u 8 dígitos)"><button class="btn mini" style="flex:0 0 auto">Buscar</button></div>
     </form>
   </div>
-  <div class="fila"><button class="btn sec" id="btnFoto">📷 Leer ingredientes con foto</button></div>
+  <div class="fila"><button class="btn sec" id="btnFoto"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg> Leer ingredientes con foto</button></div>
   <input type="file" id="fotoCam" accept="image/*" capture="environment" class="oculto">
   <input type="file" id="fotoGal" accept="image/*" class="oculto">
   <div id="resultado" aria-live="polite"></div>
   <div id="manual" class="card oculto">
     <b>Analizar ingredientes a mano</b>
     <p class="aviso">Haz una foto de la lista de ingredientes (de cerca, bien iluminada y sin reflejos) o pega el texto. Incluye las frases «contiene» y «puede contener».</p>
-    <div class="fila"><button class="btn sec" id="btnFotoManual">📷 Foto</button><button class="btn sec" id="btnFotoGal">Galería</button></div>
+    <div class="fila"><button class="btn sec" id="btnFotoManual"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg> Foto</button><button class="btn sec" id="btnFotoGal">Galería</button></div>
     <p id="ocrEstado" class="aviso"></p>
     <input type="text" id="nomManual" placeholder="Nombre del producto (opcional)">
     <textarea id="ingManual" aria-label="Ingredientes del envase" placeholder="Ingredientes…" style="margin-top:8px"></textarea>
@@ -127,7 +142,7 @@ label.chk{display:flex;gap:8px;align-items:center;margin:10px 0}
   </div>
   <div class="card">
     <b>Registro de fallos</b> <small class="aviso" id="fallosN"></small>
-    <p class="aviso">Anota solo en este móvil lo que falla (red, cámara, lectura de fotos, productos sin ficha y los avisos «⚑» que pulséis en un resultado). No se envía a ningún sitio. Cópialo y pásamelo para mejorar la app.</p>
+    <p class="aviso">Anota solo en este móvil lo que falla (red, cámara, lectura de fotos, productos sin ficha y los avisos «Informar» que pulséis en un resultado). No se envía a ningún sitio. Cópialo y pásamelo para mejorar la app.</p>
     <div id="fallosLista"></div>
     <div class="fila"><button class="btn sec" id="btnFallosCopiar">Copiar registro</button><button class="btn sec" id="btnFallosVaciar">Vaciar registro</button></div>
     <textarea id="txtFallos" class="oculto" aria-label="Texto del registro de fallos" readonly></textarea>
@@ -138,12 +153,12 @@ label.chk{display:flex;gap:8px;align-items:center;margin:10px 0}
 <p class="ver" id="ver" aria-label="Versión de la aplicación"></p>
 </main>
 <nav>
-  <button data-v="v-scan" class="on"><span>▦</span>Escanear</button>
-  <button data-v="v-lista"><span>☰</span>Listas</button>
-  <button data-v="v-copia"><span>⇅</span>Copia</button>
+  <button data-v="v-scan" class="on"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></span>Escanear</button>
+  <button data-v="v-lista"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></span>Listas</button>
+  <button data-v="v-copia"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></span>Copia</button>
 </nav>
 
-<script src="motor.js?v=2.2.1"></script>
-<script src="app.js?v=2.2.1"></script>
+<script src="motor.js?v=2.3.0"></script>
+<script src="app.js?v=2.3.0"></script>
 </body>
 </html>
