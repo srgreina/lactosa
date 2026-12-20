@@ -1,7 +1,7 @@
 // Service worker: guarda la app para que abra sin conexión. La API de Open Food Facts nunca se cachea aquí.
-const VERSION = 'lactosa-2.5.2';
+const VERSION = 'lactosa-2.5.3';
 const OCR_CACHE = 'lactosa-ocr-v1'; // lector de fotos (unos 6 MB): se descarga una vez y no se borra al actualizar la app
-const SHELL = ['./', 'index.html', 'app.js?v=2.5.2', 'motor.js?v=2.5.2', 'zxing.min.js?v=2.5.2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+const SHELL = ['./', 'index.html', 'app.js?v=2.5.3', 'motor.js?v=2.5.3', 'zxing.min.js?v=2.5.3', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var VERSION_APP = '2.5.2', FECHA_APP = '20/12/2026';
+  var VERSION_APP = '2.5.3', FECHA_APP = '20/12/2026';
   var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos' };
   var CAMPOS = ['code','product_name','generic_name','brands','labels','labels_tags','ingredients_text','ingredients_text_es','ingredients_text_en','ingredients_text_fr','ingredients_text_de','ingredients_text_it','ingredients_text_pt','ingredients_tags','allergens','allergens_tags','traces','traces_tags','categories_tags','states_tags','last_modified_t','image_front_small_url','image_ingredients_url'].join(',');
   var estado = { ean: null, p: null, res: null, manualTxt: null, manual: false };
@@ -113,11 +113,31 @@
         .catch(function () { ocupado = false; if (token !== camToken) return; clearInterval(camTimer); usaZXing(camStream, v, token); }); // el nativo falla: se pasa a ZXing
     }, 120);
   }
+  // Lectura propia sobre fotogramas (más fiable que decodeFromStream, sobre todo en iPhone): recorte central a buena resolución + fotograma completo, alternados
   function usaZXing(stream, v, token) {
     return cargaZX().then(function () {
       if (token !== camToken) return;
       if (!reader) reader = nuevoReader();
-      return reader.decodeFromStream(stream, v, function (result) { if (result && token === camToken) alDetectar(result.getText()); });
+      var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }), ocupado = false, n = 0;
+      function intento(sx, sy, sw, sh, maxAncho) {
+        var k = Math.min(1, maxAncho / sw); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+        cx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+        try {
+          var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)));
+          var r = reader.decodeBitmap(bmp); return r && r.getText ? r.getText() : null;
+        } catch (e) { return null; }
+      }
+      camTimer = setInterval(function () {
+        if (ocupado || token !== camToken || v.readyState < 2 || !v.videoWidth) return;
+        ocupado = true;
+        try {
+          var W = v.videoWidth, H = v.videoHeight, t = null;
+          if (n % 2 === 0) t = intento(W * 0.06, H * 0.2, W * 0.88, H * 0.6, 1600);
+          else t = intento(0, 0, W, H, 1280);
+          n++;
+          if (t && token === camToken) alDetectar(t);
+        } finally { ocupado = false; }
+      }, 110);
     }).catch(function () { if (token === camToken) { detenerCamara(); camMsg('No se pudo cargar el lector de códigos. Escribe el código a mano.'); } });
   }
   function errorCamara(e) {
@@ -132,13 +152,15 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg('Este navegador no permite usar la cámara. Escribe el código a mano o usa «Foto del código».'); return; }
     var token = ++camToken; ultimo = { ean: null, t: 0 };
     $('camBox').style.display = 'block'; $('btnCam').textContent = 'Parar cámara'; camMsg('Iniciando cámara…'); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
-    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }).then(function (stream) {
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }).then(function (stream) {
       if (token !== camToken) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       camStream = stream;
       var v = $('video'); v.muted = true; v.setAttribute('playsinline', '');
       camMsg('Apunta al código de barras…'); programaInactividad();
       var det = detectorNativo();
       if (det) { v.srcObject = stream; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); bucleNativo(det, v, token); return; }
+      v.srcObject = stream; var p2 = v.play(); if (p2 && p2.catch) p2.catch(function () {});
+      try { var tr = stream.getVideoTracks()[0]; if (tr && tr.applyConstraints) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {}); } catch (e) {}
       return usaZXing(stream, v, token);
     }).catch(errorCamara);
   }
