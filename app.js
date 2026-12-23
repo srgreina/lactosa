@@ -1,19 +1,30 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var VERSION_APP = '2.7.0', FECHA_APP = '23/12/2026';
+  var VERSION_APP = '2.8.0', FECHA_APP = '23/12/2026';
   var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos', aj: 'lac.aj', intro: 'lac.intro' };
   var CAMPOS = ['code','product_name','generic_name','brands','labels','labels_tags','ingredients_text','ingredients_text_es','ingredients_text_en','ingredients_text_fr','ingredients_text_de','ingredients_text_it','ingredients_text_pt','ingredients_tags','allergens','allergens_tags','traces','traces_tags','categories_tags','states_tags','last_modified_t','image_front_small_url','image_ingredients_url'].join(',');
-  var estado = { ean: null, p: null, res: null, manualTxt: null, manual: false };
-  var reader = null;
+  var estado = nuevoEstado(null);
 
   // ---------- almacenamiento ----------
   function leer(k, def) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } }
-  function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function escribe(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function guardar(k, v) { // memoria llena: se libera lo más antiguo de la base propia para no perder nunca vetados ni verificados
+    if (escribe(k, v)) return true;
+    var c = cacheBD(), q = prescindibles(c);
+    q.slice(0, Math.ceil(q.length / 2)).forEach(function (x) { delete c[x]; });
+    return escribe(K.cache, c) && (k === K.cache || escribe(k, v));
+  }
+  function prescindibles(c, salvo) { // fichas descargadas que no son vuestras, de más antigua a más nueva
+    var marcas = leer(K.marcas, {});
+    return Object.keys(c).filter(function (x) { return !marcas[x] && !c[x].p._manual && x !== salvo; }).sort(function (a, b) { return c[a].t - c[b].t; });
+  }
   var CACHE_BD = null; // la base se lee una vez y se mantiene en memoria
   function cacheBD() { return CACHE_BD || (CACHE_BD = leer(K.cache, {})); }
-  function fechaES(t) { return new Date(t).toLocaleDateString('es-ES') ; }
-  function horaES(t) { return new Date(t).toLocaleString('es-ES', { hour12: false, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  function fechaES(t) { return new Date(t).toLocaleDateString('es-ES'); }
+  function horaES(t) { return new Date(t).toLocaleString('es-ES', { hourCycle: 'h23', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+
+  function irArriba() { window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
   // ---------- registro de fallos (solo en este móvil; no se envía a ningún sitio) ----------
   var MAX_FALLOS = 200;
@@ -70,7 +81,7 @@
     $('chkCont').addEventListener('change', guardaAj); $('chkAuto').addEventListener('change', guardaAj);
     if (!leer(K.intro, false)) $('intro').classList.remove('oculto');
     $('btnIntro').addEventListener('click', function () { guardar(K.intro, true); $('intro').classList.add('oculto'); });
-    $('btnLeyenda').addEventListener('click', function () { $('intro').classList.remove('oculto'); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {} });
+    $('btnLeyenda').addEventListener('click', function () { $('intro').classList.remove('oculto'); irArriba(); });
   })();
 
   // ---------- cámara (lector nativo si existe; ZXing de respaldo) ----------
@@ -87,8 +98,7 @@
     try { return ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a'] }) : null; } catch (e) { return null; }
   }
   function detenerCamara() {
-    camToken++; clearInterval(camTimer); clearTimeout(camIdle); camTimer = null;
-    try { if (reader) reader.reset(); } catch (e) {}
+    camToken++; clearTimeout(camTimer); clearTimeout(camIdle); camTimer = null; // clearTimeout también anula los setInterval
     if (camStream) { try { camStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} camStream = null; }
     try { $('video').srcObject = null; } catch (e) {}
     $('camBox').style.display = 'none';
@@ -104,7 +114,7 @@
     var ahora = Date.now();
     // Una lectura aislada puede ser un error de la cámara aunque el dígito de control cuadre: se exigen dos lecturas iguales seguidas
     if (ean !== visto.ean || ahora - visto.t > 2500) {
-      if (visto.ean && ean !== visto.ean && ahora - visto.t <= 2500) reg('lectura_dudosa', 'lecturas distintas seguidas: ' + visto.ean + ' y ' + ean);
+      if (visto.ean && ean !== visto.ean && visto.ean !== ultimo.ean && ahora - visto.t <= 2500) reg('lectura_dudosa', 'lecturas distintas seguidas: ' + visto.ean + ' y ' + ean);
       visto = { ean: ean, t: ahora }; return;
     }
     if (ean === ultimo.ean && ahora - ultimo.t < 6000) { ultimo.t = ahora; return; } // el mismo producto, aún delante de la cámara
@@ -121,34 +131,35 @@
       if (ocupado || token !== camToken || v.readyState < 2) return;
       ocupado = true;
       det.detect(v).then(function (r) { ocupado = false; if (token === camToken && r && r.length) alDetectar(r[0].rawValue); })
-        .catch(function () { ocupado = false; if (token !== camToken) return; clearInterval(camTimer); usaZXing(camStream, v, token); }); // el nativo falla: se pasa a ZXing
+        .catch(function () { ocupado = false; if (token !== camToken) return; clearInterval(camTimer); usaZXing(v, token); }); // el nativo falla: se pasa a ZXing
     }, 120);
   }
-  // Lectura propia sobre fotogramas (más fiable que decodeFromStream, sobre todo en iPhone): recorte central a buena resolución + fotograma completo, alternados
-  function usaZXing(stream, v, token) {
-    return cargaZX().then(function () {
-      if (token !== camToken) return;
+  function decodifica(cv) { // código de barras de un lienzo, o null
+    try {
       if (!reader) reader = nuevoReader();
-      var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }), ocupado = false, n = 0;
+      var r = reader.decodeBitmap(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv))));
+      return r ? r.getText() : null;
+    } catch (e) { return null; }
+  }
+  // Lectura propia sobre fotogramas (decodeFromStream no leía en iPhone): recorte central a buena resolución y fotograma completo, alternados
+  function usaZXing(v, token) {
+    return cargaZX().then(function () {
+      var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }), n = 0;
       function intento(sx, sy, sw, sh, maxAncho) {
         var k = Math.min(1, maxAncho / sw); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
         cx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-        try {
-          var bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)));
-          var r = reader.decodeBitmap(bmp); return r && r.getText ? r.getText() : null;
-        } catch (e) { return null; }
+        return decodifica(cv);
       }
-      camTimer = setInterval(function () {
-        if (ocupado || token !== camToken || v.readyState < 2 || !v.videoWidth) return;
-        ocupado = true;
-        try {
-          var W = v.videoWidth, H = v.videoHeight, t = null;
-          if (n % 2 === 0) t = intento(W * 0.06, H * 0.2, W * 0.88, H * 0.6, 1600);
-          else t = intento(0, 0, W, H, 1280);
-          n++;
-          if (t && token === camToken) alDetectar(t);
-        } finally { ocupado = false; }
-      }, 110);
+      function paso() {
+        if (token !== camToken) return;
+        var t0 = Date.now(), W = v.videoWidth, H = v.videoHeight;
+        if (v.readyState >= 2 && W) {
+          var t = n++ % 2 === 0 ? intento(W * 0.06, H * 0.2, W * 0.88, H * 0.6, 1600) : intento(0, 0, W, H, 1280);
+          if (t) alDetectar(t);
+        }
+        if (token === camToken) camTimer = setTimeout(paso, Math.max(60, Date.now() - t0)); // descansa tanto como trabaja: la pantalla no se atasca en móviles lentos
+      }
+      paso();
     }).catch(function () { if (token === camToken) { detenerCamara(); camMsg('No se pudo cargar el lector de códigos. Escribe el código a mano.'); } });
   }
   function errorCamara(e) {
@@ -163,17 +174,16 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg('Este navegador no permite usar la cámara. Escribe el código a mano o usa «Foto del código».'); return; }
     var token = ++camToken; ultimo = { ean: null, t: 0 };
     $('camBox').style.display = 'block'; $('intro').classList.add('oculto'); $('camBox').appendChild($('btnCam')); $('btnCam').textContent = 'Parar cámara'; // encima del vídeo para no empujar el resultado
-    camMsg('Iniciando cámara…'); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+    camMsg('Iniciando cámara…'); irArriba();
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }).then(function (stream) {
       if (token !== camToken) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       camStream = stream;
       var v = $('video'); v.muted = true; v.setAttribute('playsinline', '');
       camMsg('Apunta al código de barras…'); programaInactividad();
+      v.srcObject = stream; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {});
+      try { stream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {}); } catch (e) {}
       var det = detectorNativo();
-      if (det) { v.srcObject = stream; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); bucleNativo(det, v, token); return; }
-      v.srcObject = stream; var p2 = v.play(); if (p2 && p2.catch) p2.catch(function () {});
-      try { var tr = stream.getVideoTracks()[0]; if (tr && tr.applyConstraints) tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {}); } catch (e) {}
-      return usaZXing(stream, v, token);
+      if (det) bucleNativo(det, v, token); else return usaZXing(v, token);
     }).catch(errorCamara);
   }
   $('btnCam').addEventListener('click', function () {
@@ -197,7 +207,7 @@
               var s = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
               cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s);
               cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-              nuevoReader().decodeFromImageUrl(cv.toDataURL('image/png')).then(function (r) { ok(r.getText()); }, ko);
+              ok(decodifica(cv));
             } catch (e) { ko(e); }
           };
           im.onerror = ko; im.src = url;
@@ -211,7 +221,7 @@
       camMsg('No se ha podido leer el código de la foto. Acércate, enfoca bien y repite, o escríbelo a mano.');
     }).then(function () { URL.revokeObjectURL(url); });
   }
-  $('btnFotoCod').addEventListener('click', function () { $('fotoCod').value = ''; $('fotoCod').click(); });
+  $('btnFotoCod').addEventListener('click', function () { detenerCamara(); $('fotoCod').value = ''; $('fotoCod').click(); });
   $('fotoCod').addEventListener('change', function (e) { leerCodigoDeFoto(e.target.files && e.target.files[0]); });
 
   // ---------- base propia: fichas guardadas en el móvil ----------
@@ -219,28 +229,25 @@
   var MAX_BD = 2500;
   function compacta(p) {
     var o = {};
-    ['product_name', 'generic_name', 'brands', 'labels', 'allergens', 'traces'].forEach(function (k) { if (p[k]) o[k] = String(p[k]).slice(0, 200); });
-    Object.keys(p).forEach(function (k) { if (/^ingredients_text(_[a-z]{2})?$/.test(k) && p[k]) o[k] = String(p[k]).slice(0, 2500); });
-    ['allergens_tags', 'traces_tags'].forEach(function (k) { if (p[k] && p[k].length) o[k] = p[k]; });
-    if (p.labels_tags) o.labels_tags = p.labels_tags.filter(function (t) { return /lactose/.test(t); });
-    if (p.states_tags) o.states_tags = p.states_tags.filter(function (t) { return /to-be-completed/.test(t); });
-    if (p.ingredients_tags) o.ingredients_tags = p.ingredients_tags.filter(function (t) { return /milk|lact|whey|casein|butter|cream|chees|yogh?urt|dairy|ghee|curd/.test(t); });
-    if (p.categories_tags) o.cat = p.categories_tags.slice(-4).filter(function (t) { return /^[a-z]{2}:[a-z0-9-]+$/.test(t); });
-    if (p.categories_tags) o.categories_tags = p.categories_tags.filter(function (t) { return /cooked-hams|sausages|mortadella|sliced-breads|margarines|pates/.test(t) || Motor.CATEGORIAS_SIMPLES.indexOf(t) >= 0; });
+    function lista(k, re) { return (Array.isArray(p[k]) ? p[k] : []).map(String).filter(function (t) { return !re || re.test(t); }); }
+    function pon(k, l) { if (l.length) o[k] = l; }
+    ['product_name', 'generic_name', 'brands', 'labels', 'allergens', 'traces', 'image_front_small_url', 'image_ingredients_url'].forEach(function (k) { if (p[k]) o[k] = String(p[k]).slice(0, 300); });
+    Object.keys(p).forEach(function (k) { if (/^ingredients_text(_[a-z]{2})?$/.test(k) && p[k]) o[k] = String(p[k]).slice(0, 5000); });
+    pon('allergens_tags', lista('allergens_tags')); pon('traces_tags', lista('traces_tags'));
+    pon('labels_tags', lista('labels_tags', /lactose/)); pon('states_tags', lista('states_tags', /to-be-completed/));
+    pon('ingredients_tags', lista('ingredients_tags', /milk|lact|whey|casein|butter|cream|chees|yogh?urt|dairy|ghee|curd/));
+    pon('cat', p.cat ? lista('cat') : lista('categories_tags').slice(-4).filter(function (t) { return /^[a-z]{2}:[a-z0-9-]+$/.test(t); }));
+    pon('categories_tags', lista('categories_tags').filter(function (t) { return Motor.CATEGORIAS_FICHA.indexOf(t) >= 0; }));
     o.last_modified_t = p.last_modified_t;
     if (p._manual) { o._manual = true; o._ocr = !!p._ocr; o._conf = (p._conf == null ? null : p._conf); }
     return o;
   }
   function guardaCache(ean, p) {
-    var c = cacheBD(), marcas = leer(K.marcas, {});
+    var c = cacheBD();
     c[ean] = { t: Date.now(), p: compacta(p) };
-    function sobrantes() { return Object.keys(c).filter(function (x) { return !marcas[x] && !c[x].p._manual && x !== ean; }).sort(function (a, b) { return c[a].t - c[b].t; }); }
     var exceso = Object.keys(c).length - MAX_BD;
-    if (exceso > 0) sobrantes().slice(0, exceso).forEach(function (x) { delete c[x]; });
-    if (!guardar(K.cache, c)) { // cuota llena: se libera la mitad de lo más antiguo que no sea vuestro
-      var q = sobrantes(); q.slice(0, Math.ceil(q.length / 2)).forEach(function (x) { delete c[x]; });
-      guardar(K.cache, c);
-    }
+    if (exceso > 0) prescindibles(c, ean).slice(0, exceso).forEach(function (x) { delete c[x]; });
+    guardar(K.cache, c);
   }
 
   // ---------- Open Food Facts ----------
@@ -251,12 +258,12 @@
       var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 8000);
       return fetch('https://world.openfoodfacts.org/api/v2/product/' + ean + '.json?fields=' + CAMPOS, { signal: ctl.signal })
         .then(function (r) {
-          clearTimeout(to);
           if (r.status === 429 || r.status >= 500) { var e = new Error('http ' + r.status); e.motivo = 'saturado'; throw e; }
-          if (!r.ok && r.status !== 404) { var e2 = new Error('http ' + r.status); e2.motivo = 'otro'; e2.sinReintento = true; throw e2; }
+          if (r.status === 404) return null; // no existe
+          if (!r.ok) { var e2 = new Error('http ' + r.status); e2.motivo = 'otro'; e2.sinReintento = true; throw e2; }
           return r.json();
         })
-        .then(function (j) { return { p: (j && j.status === 1 && j.product) ? j.product : null }; }, function (e) { clearTimeout(to); throw e; });
+        .then(function (j) { clearTimeout(to); return { p: (j && j.status === 1 && j.product) ? j.product : null }; }, function (e) { clearTimeout(to); throw e; });
     }
     function intento(n) {
       return una().catch(function (e) {
@@ -283,20 +290,22 @@
 
   // ---------- flujo principal ----------
   function nuevoEstado(ean) { return { ean: ean, p: null, res: null, manualTxt: null, manual: false, ocrTxt: null, ocrConf: null }; }
+  var FRESCA = window.__lactosaFresca != null ? window.__lactosaFresca : 24 * 3600 * 1000; // una ficha descargada hace menos de un día no se vuelve a pedir (OFF limita las consultas)
   function buscar(ean) {
-    estado = nuevoEstado(ean);
+    var est = estado = nuevoEstado(ean);
     $('manual').classList.add('oculto');
     $('ingManual').value = ''; $('nomManual').value = ''; $('claimManual').checked = false; estadoOCR('');
-    var c = cacheBD()[ean], nivel0 = null;
+    var c = cacheBD()[ean], nivel0 = null, fresca = c && !c.p._manual && Date.now() - c.t < FRESCA;
     if (c) { // respuesta inmediata desde la base propia
       estado.p = c.p; estado.res = analizarEstado(); nivel0 = estado.res.nivel;
-      estado.res.avisos.unshift(c.p._manual ? 'Producto de vuestra base, añadido a mano el ' + fechaES(c.t) + '.' : 'Respuesta inmediata de la base propia (datos del ' + fechaES(c.t) + '). Comprobando novedades…');
+      estado.res.avisos.unshift(c.p._manual ? 'Producto de vuestra base, añadido a mano el ' + fechaES(c.t) + '.' : 'Respuesta inmediata de la base propia (datos del ' + fechaES(c.t) + ').' + (fresca ? '' : ' Comprobando novedades…'));
       pintaResultado(); apuntaHistorial();
+      if (fresca) return;
     } else {
       $('resultado').innerHTML = '<div class="card">Consultando ' + ean + '…</div>';
     }
     obtener(ean).then(function (o) {
-      if (estado.ean !== ean || estado.manual) return; // mientras tanto se escaneó otro o se analizó a mano
+      if (estado !== est || estado.manual) return; // mientras tanto se escaneó otro o se analizó a mano
       if (o.error) {
         reg('red_off', (o.motivo || 'red') + ' · ' + (c ? 'usada la base propia' : 'sin datos guardados'), ean);
         if (c) { estado.res = analizarEstado(); estado.res.avisos.unshift((o.motivo === 'saturado' ? 'Open Food Facts está saturado' : 'Sin conexión') + ': datos de la base propia del ' + fechaES(c.t) + '.'); pintaResultado(true); }
@@ -342,7 +351,8 @@
   var TXT = { verde: 'APTO', amarillo: 'DUDOSO', rojo: 'NO APTO' };
 
   function pintaResultado(sinScroll) {
-    var res = estado.res, p = estado.p, box = $('resultado'); box.innerHTML = '';
+    var res = estado.res, p = estado.p, box = $('resultado');
+    var abierto = sinScroll && !!box.querySelector('details.mas[open]'); box.innerHTML = ''; // un repintado no cierra «Más opciones»
     var b = div('banner ' + res.nivel);
     var ic = div('ico'); ic.appendChild(icono(res.nivel)); b.appendChild(ic);
     b.appendChild(el('h2', TXT[res.nivel] + ' · ' + res.titulo));
@@ -351,7 +361,7 @@
     var c = div('card');
     var nombre = (p && (p.product_name || p.generic_name)) || (estado.manual && estado.nombre) || 'Producto sin nombre';
     var prod = div('prod');
-    if (p && /^https:\/\//.test(p.image_front_small_url || '')) { var im = el('img'); im.src = p.image_front_small_url; im.alt = ''; prod.appendChild(im); }
+    if (p && /^https:\/\//.test(p.image_front_small_url || '')) { var im = el('img'); im.src = p.image_front_small_url; im.alt = ''; im.onerror = function () { im.remove(); }; prod.appendChild(im); }
     var tx = div(''); var nb = el('b', nombre); tx.appendChild(nb);
     tx.appendChild(el('small', ((p && p.brands) ? p.brands + ' · ' : '') + (estado.ean || 'sin código')));
     prod.appendChild(tx); c.appendChild(prod);
@@ -366,7 +376,7 @@
       c.appendChild(ad);
     }
 
-    var mas = el('details'); mas.className = 'mas'; mas.appendChild(el('summary', 'Más opciones'));
+    var mas = el('details'); mas.className = 'mas'; mas.open = abierto; mas.appendChild(el('summary', 'Más opciones'));
     if (p && /^https:\/\//.test(p.image_ingredients_url || '')) {
       var bf = el('button', 'Ver foto de los ingredientes'); bf.className = 'btn sec'; bf.style.marginTop = '8px';
       bf.onclick = function () {
@@ -387,7 +397,8 @@
     if (res.nivel !== 'verde' && cats.length && navigator.onLine !== false) {
       var ba = el('button', 'Buscar alternativas sin lactosa'); ba.className = 'btn'; ba.style.marginTop = '8px';
       var zona = (altEan === estado.ean && altZona) ? altZona : div('alts'); altZona = zona; altEan = estado.ean; // sobrevive a los repintados
-      ba.onclick = function () { if (altBusy) return; altBusy = true; ba.disabled = true; buscaAlternativas(p, estado.ean, zona).then(function () { altBusy = false; ba.disabled = false; }); };
+      ba.disabled = altBusy === estado.ean;
+      ba.onclick = function () { var e = estado.ean; altBusy = e; ba.disabled = true; buscaAlternativas(p, e, zona).then(function () { if (altBusy !== e) return; altBusy = null; if (estado.ean === e) pintaResultado(true); }); };
       c.appendChild(ba); c.appendChild(zona);
     }
     var inf = div('fila'); inf.style.marginTop = '8px';
@@ -415,7 +426,7 @@
       if (marca) { var bq = el('button', 'Quitar de la lista'); bq.className = 'btn sec'; bq.onclick = function () { quitar(estado.ean); }; a.appendChild(bq); }
       box.appendChild(a);
     }
-    if (!sinScroll) window.scrollTo({ top: 0, behavior: 'smooth' }); // el botón de escanear y el resultado quedan arriba
+    if (!sinScroll) irArriba(); // el botón de escanear y el resultado quedan arriba
   }
 
   function marcar(est) {
@@ -430,7 +441,10 @@
   function reanaliza() { estado.res = analizarEstado(); pintaResultado(true); }
 
   // ---------- análisis manual ----------
-  function abreManual() { $('manual').classList.remove('oculto'); if (!camStream) $('manual').scrollIntoView({ behavior: 'smooth' }); }
+  function abreManual() {
+    if (!$('nomManual').value && estado.p) $('nomManual').value = estado.p.product_name || estado.p.generic_name || '';
+    $('manual').classList.remove('oculto'); if (!camStream) $('manual').scrollIntoView({ behavior: 'smooth' });
+  }
   $('btnManual').addEventListener('click', function () {
     var txt = $('ingManual').value.trim();
     estado.manual = true; estado.manualTxt = txt; estado.nombre = $('nomManual').value.trim(); estado.claim = $('claimManual').checked;
@@ -470,13 +484,17 @@
     h.unshift({ ean: estado.ean, nombre: String(nombre).slice(0, 120), nivel: estado.res.nivel, t: Date.now() });
     guardar(K.hist, h.slice(0, 30));
   }
+  function pulsable(e, fn) { // tocable y también accesible con teclado o lector de pantalla
+    e.classList.add('puls'); e.setAttribute('role', 'button'); e.tabIndex = 0; e.onclick = fn;
+    e.onkeydown = function (k) { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); fn(); } };
+  }
   function filas(cont, items, conQuitar, vacio) {
     cont.innerHTML = '';
     if (!items.length) { var v = el('p', vacio); v.className = 'aviso'; cont.appendChild(v); return; }
     items.forEach(function (it) {
       var f = div('item'); f.appendChild(div('dot ' + (it.nivel || 'nada')));
       var t = div('t'); t.appendChild(el('b', it.nombre || 'Producto sin nombre')); t.appendChild(el('small', it.ean + ' · ' + fechaES(it.t)));
-      t.style.cursor = 'pointer'; t.onclick = function () { document.querySelector('nav button[data-v="v-scan"]').click(); buscar(it.ean); };
+      pulsable(t, function () { document.querySelector('nav button[data-v="v-scan"]').click(); buscar(it.ean); });
       f.appendChild(t);
       if (conQuitar) { var q = el('button', 'Quitar'); q.className = 'btn sec mini'; q.onclick = function () { quitar(it.ean); pintaListas(); }; f.appendChild(q); }
       cont.appendChild(f);
@@ -562,24 +580,27 @@
   function limpiaOCR(t) { return String(t || '').replace(/-\s*\n\s*/g, '').replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim(); }
   function leerFoto(file) {
     if (!file) return;
-    var t0 = Date.now();
+    var t0 = Date.now(), est = estado;
     estadoOCR('Preparando foto…'); $('manual').classList.remove('oculto');
     Promise.all([window.__ocrMock ? Promise.resolve(file) : prepararFoto(file), motorOCR()]).then(function (r) {
       estadoOCR('Leyendo…');
       return r[1].recognize(r[0]);
     }).then(function (res) {
+      programaLibera(90000);
+      if (estado !== est) return; // mientras se leía se buscó otro producto: estos ingredientes no son suyos
       var txt = limpiaOCR(res.data.text), conf = res.data.confidence;
       $('ingManual').value = txt; estado.ocrTxt = txt; estado.ocrConf = conf;
-      programaLibera(90000);
       if (!txt) reg('ocr_vacio', 'confianza ' + Math.round(conf || 0) + ' %', estado.ean); else if (conf < 80) reg('ocr_baja', 'confianza ' + Math.round(conf) + ' %', estado.ean);
       estadoOCR(txt ? 'Leído en ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s · confianza ' + Math.round(conf) + ' %. Si hay errores, corrige el texto y pulsa Analizar.' : 'No se ha leído texto. Acércate más a la lista de ingredientes y repite la foto.');
       if (txt) $('btnManual').click(); // analiza ya; el texto sigue editable
     }).catch(function (e) {
-      reg('ocr_fallo', e && e.message || 'error', estado.ean);
+      reg('ocr_fallo', e && e.message || 'error', est.ean);
+      if (estado !== est) return;
       estadoOCR('No se pudo leer la foto. La primera vez necesita conexión para descargar el lector. Alternativa: copia el texto de la foto con Texto en vivo y pégalo aquí.');
     });
   }
   function pideFoto(id) {
+    detenerCamara(); // si no, se reanudaría al volver de la foto y podría cambiar de producto
     motorOCR().catch(function () {}); programaLibera(180000);
     $(id).value = ''; $(id).click();
   }
@@ -602,8 +623,8 @@
   $('btnCopiar').addEventListener('click', function () {
     var j = jsonCopia();
     var ok = function () { msgCopia('Copiado. Pégalo en una nota o mensaje para guardarlo.'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(j).then(ok, function () { $('detImportar').open = true; $('txtCopia').value = j; $('txtCopia').select(); msgCopia('Selecciona y copia el texto de arriba.'); });
-    else { $('detImportar').open = true; $('txtCopia').value = j; $('txtCopia').select(); msgCopia('Selecciona y copia el texto de arriba.'); }
+    var plan = function () { $('detImportar').open = true; $('txtCopia').value = j; $('txtCopia').select(); msgCopia('Selecciona y copia el texto de arriba.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(j).then(ok, plan); else plan();
   });
   $('btnCompartir').addEventListener('click', function () {
     var j = jsonCopia(), nombre = 'lactosa-copia-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -611,13 +632,13 @@
       var f = new File([j], nombre, { type: 'application/json' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: 'Copia Lactosa' }).catch(function () {}); return; }
     } catch (e) {}
-    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([j], { type: 'application/json' })); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([j], { type: 'application/json' })); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
     msgCopia('Si no se descarga, usa «Copiar copia».');
   });
   $('btnImportar').addEventListener('click', function () {
     var d;
     try { d = JSON.parse($('txtCopia').value); } catch (e) { msgCopia('El texto no es una copia válida.'); return; }
-    if (!d || d.app !== 'lactosa' || typeof d.marcas !== 'object') { msgCopia('El texto no es una copia de esta app.'); return; }
+    if (!d || d.app !== 'lactosa' || !d.marcas || typeof d.marcas !== 'object') { msgCopia('El texto no es una copia de esta app.'); return; }
     var m = leer(K.marcas, {}), nuevos = 0, act = 0;
     Object.keys(d.marcas).forEach(function (e) {
       var x = d.marcas[e];
@@ -632,7 +653,7 @@
     var nm = 0, man = d.manuales && typeof d.manuales === 'object' ? d.manuales : {};
     Object.keys(man).forEach(function (e) {
       var x = man[e], cc = cacheBD();
-      if (!/^\d{8,13}$/.test(e) || !x || !x.p || x.p._manual !== true || typeof x.p.ingredients_text !== 'string') return;
+      if (!/^\d{8,13}$/.test(e) || !x || !x.p || x.p._manual !== true || (x.p.ingredients_text != null && typeof x.p.ingredients_text !== 'string')) return; // los productos básicos no llevan texto
       if (!cc[e] || !cc[e].p._manual) { guardaCache(e, x.p); nm++; }
     });
     msgCopia('Importado: ' + nuevos + ' nuevos, ' + act + ' actualizados, ' + nm + ' productos manuales.');
@@ -640,15 +661,17 @@
 
   // ---------- alternativas sin lactosa (misma categoría, declaradas «sin lactosa») ----------
   // Cada candidato pasa por el MISMO análisis estricto: la etiqueta «sin lactosa» no basta para salir en verde.
-  var altZona = null, altEan = null, altBusy = false;
+  var altZona = null, altEan = null, altBusy = null;
   var TIENDA = 'mercadona'; // etiqueta de tienda en Open Food Facts
   function catsDe(p) { return p ? (p.cat || (p.categories_tags || []).slice(-4)) : []; }
   function pedirJSON(url) {
     var ctl = new AbortController(), to = setTimeout(function () { ctl.abort(); }, 12000);
-    return fetch(url, { signal: ctl.signal }).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }, function (e) { clearTimeout(to); throw e; });
+    return fetch(url, { signal: ctl.signal }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (j) { clearTimeout(to); return j; }, function (e) { clearTimeout(to); throw e; });
   }
   function buscaAlternativas(p, ean, destino) {
-    var cats = catsDe(p).slice().reverse(), marcas = leer(K.marcas, {}), vistos = {}, salida = [];
+    var cats = catsDe(p).slice(-3).reverse(), // las 3 más concretas: OFF admite 10 búsquedas por minuto
+      marcas = leer(K.marcas, {}), vistos = {}, salida = [];
     destino.innerHTML = ''; destino.appendChild(el('p', 'Buscando alternativas sin lactosa…')).className = 'aviso';
     function verdes() { return salida.filter(function (x) { return x.r.nivel === 'verde'; }).length; }
     // Primero lo que se vende en vuestra tienda habitual (Mercadona), después el resto de España
@@ -675,7 +698,7 @@
         var f = div('item'); f.appendChild(div('dot ' + x.r.nivel));
         var t = div('t'); t.appendChild(el('b', x.p.product_name || x.p.generic_name || 'Producto sin nombre'));
         t.appendChild(el('small', (x.p.brands ? x.p.brands + ' · ' : '') + (x.tienda ? 'Mercadona · ' : '') + (x.r.nivel === 'verde' ? 'apto según la ficha' : 'dudoso: ' + (x.r.motivos[0] || 'revisa el envase'))));
-        f.appendChild(t); f.style.cursor = 'pointer'; f.onclick = function () { buscar(x.ean); };
+        f.appendChild(t); pulsable(f, function () { buscar(x.ean); });
         destino.appendChild(f);
       });
     }).catch(function () {
@@ -700,7 +723,7 @@
   $('btnFallosCopiar').addEventListener('click', function () {
     var j = textoFallos();
     var plan = function () { $('txtFallos').value = j; $('txtFallos').classList.remove('oculto'); $('txtFallos').select(); msgFallos('Selecciona y copia el texto de arriba.'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(j).then(function () { msgFallos('Copiado. Pégalo en un mensaje o nota para pasármelo.'); }, plan); else plan();
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(j).then(function () { msgFallos('Copiado. Pégalo en un mensaje para enviarlo a quien mantiene la app.'); }, plan); else plan();
   });
   $('btnFallosVaciar').addEventListener('click', function () {
     if (!leer(K.fallos, []).length) return;

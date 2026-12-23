@@ -43,7 +43,7 @@ button.btn,input,textarea{font:inherit}
 .leyenda{list-style:none;margin:10px 0;padding:0}
 .leyenda li{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
 .leyenda .dot{margin-top:5px}
-details.mas,details.ajustes{margin-top:8px}
+details.mas{margin-top:8px}
 details summary{min-height:44px;display:flex;align-items:center;color:var(--tx2);cursor:pointer;font-size:14px}
 details.ajustes{margin:8px 2px}
 details.avanzado{margin:8px 2px 0}
@@ -53,7 +53,7 @@ details summary::after{content:"";width:7px;height:7px;border-right:2px solid cu
 details[open] summary::after{transform:rotate(-135deg);margin-top:3px}
 button.txt{background:none;border:0;padding:8px 2px;color:inherit;font:inherit;text-decoration:underline;min-height:44px}
 .btn.peq{font-size:14px;padding:10px 8px}
-input[type=text],input[type=search],input[inputmode],textarea{width:100%;border:1px solid var(--bd);border-radius:10px;padding:12px;background:var(--bg);color:var(--tx)}
+input[type=text],input[inputmode],textarea{width:100%;border:1px solid var(--bd);border-radius:10px;padding:12px;background:var(--bg);color:var(--tx)}
 textarea{min-height:120px}
 #camBox{position:relative;background:#000;border-radius:14px;overflow:hidden;display:none;aspect-ratio:16/9;max-height:30vh}
 #camBox video{width:100%;height:100%;object-fit:cover}
@@ -87,10 +87,10 @@ label.chk input{width:22px;height:22px;flex:none;margin:0}
 .avisoV{position:sticky;top:0;z-index:5;background:#f2b705;color:#2a2100;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
 select{font:inherit;padding:10px 8px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);min-height:44px;min-width:0}
 .alts{margin-top:8px}
+.puls{cursor:pointer}
 :root{color-scheme:light dark;accent-color:var(--ac)}
 ::selection{background:var(--ac);color:var(--card)}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px;border-radius:6px}
-.banner:focus-visible{outline-offset:-3px}
 .btn{transition:filter .15s,transform .15s;min-height:44px}
 .btn:active{transform:scale(.98);filter:brightness(.92)}
 .btn:disabled{opacity:.55}
@@ -191,7 +191,7 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
   </div>
   <div class="card">
     <b>Registro de fallos</b> <small class="aviso" id="fallosN"></small>
-    <p class="aviso">Anota solo en este móvil lo que falla (red, cámara, lectura de fotos, productos sin ficha y los avisos «Informar» que pulséis en un resultado). No se envía a ningún sitio. Cópialo para enviarlo a quien mantiene la app.</p>
+    <p class="aviso">Anota solo en este móvil lo que falla (red, cámara, lectura de fotos, productos sin ficha y los avisos de «más estricto» o «demasiado estricto» que pulséis en un resultado). No se envía a ningún sitio. Cópialo para enviarlo a quien mantiene la app.</p>
     <div id="fallosLista"></div>
     <div class="fila"><button class="btn sec" id="btnFallosCopiar">Copiar registro</button><button class="btn sec" id="btnFallosVaciar">Vaciar registro</button></div>
     <textarea id="txtFallos" class="oculto" aria-label="Texto del registro de fallos" readonly></textarea>
@@ -208,7 +208,7 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
   <button data-v="v-copia"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></span>Copia</button>
 </nav>
 
-<script src="motor.js?v=2.7.0"></script>
-<script src="app.js?v=2.7.0"></script>
+<script src="motor.js?v=2.8.0"></script>
+<script src="app.js?v=2.8.0"></script>
 </body>
 </html>

@@ -22,6 +22,9 @@
   function limpia(s) { // quita puntuación, deja palabras separadas por un espacio
     return ' ' + norm(s).replace(/[^a-z0-9%<>]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
   }
+  function limpiaIng(s) { // como limpia(), pero marca con «|» la separación entre ingredientes: «leche, cacao» no es «leche de cacao»
+    return ' ' + norm(s).replace(/[,;:.()\[\]{}\/|•·*+\n]+/g, ' | ').replace(/[^a-z0-9%<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+  }
   function unico(arr) { return arr.filter(function (x, i) { return arr.indexOf(x) === i; }); }
 
   // ---- Declaración "sin lactosa" ----
@@ -31,13 +34,13 @@
 
   // ---- Frases vegetales que NO son lácteo (se eliminan antes de buscar) ----
   var VEG = '(coco|cocos|coconut|noix de coco|almendra\\w*|amande\\w*|almond\\w*|avena|avoine|oat\\w*|soja|soya|soy|arroz|riz|rice|anacardo\\w*|cashew\\w*|avellana\\w*|hazelnut\\w*|noisette\\w*|cacahuete\\w*|mani|peanut\\w*|cardo\\w*|thistle|chardon|nuez|nueces|nuts?|frutos secos|castana\\w*|macadamia|pistacho\\w*|pistachio\\w*|quinoa|canamo|hemp|guisante\\w*|pea|lupin\\w*|espelta|spelt|sesamo|girasol|sunflower|cacao|cocoa|karite|shea|tartaro|tartar|tartre|vegetal\\w*|vegetable|plant|vegano|vegan|vegana)';
+  // En español, francés, italiano y portugués se exige el nexo («leche DE avena») o un adjetivo («queso vegano»): sin él son dos ingredientes
+  var VEG_ADJ = '(vegetal\\w*|vegan\\w*|vegetable|plant)';
+  var LAC_VEG = '(leche|lait|milk|latte|leite|mantequilla|manteca|butter|beurre|burro|manteiga|queso|cheese|fromage|formaggio|queijo|nata|cream|creme|crema|yogur|yogurt|yoghurt|yaourt|iogurte)';
   var RES_VEG = [
-    new RegExp('\\b(leche|lait|milk|latte|leite)\\s+(de |d |of |di |du )?' + VEG + '\\b', 'g'),
-    new RegExp('\\b(mantequilla|manteca|butter|beurre|burro|manteiga)\\s+(de |d |of |di |du )?' + VEG + '\\b', 'g'),
-    new RegExp('\\b' + VEG + '\\s+(butter|mantequilla|beurre|burro|milk|cream|creme|crema)\\b', 'g'),
-    new RegExp('\\b(queso|cheese|fromage|formaggio|queijo)\\s+(de |d |of |di |du )?' + VEG + '\\b', 'g'),
-    new RegExp('\\b(nata|cream|creme|crema)\\s+(de |d |of |di |du )?' + VEG + '\\b', 'g'),
-    new RegExp('\\b(yogur|yogurt|yoghurt|yaourt|iogurte)\\s+(de |d |of |di |du )?' + VEG + '\\b', 'g'),
+    new RegExp('\\b' + LAC_VEG + '\\s+(de |d |of |di |du )' + VEG + '\\b', 'g'),
+    new RegExp('\\b' + LAC_VEG + '\\s+' + VEG_ADJ + '\\b', 'g'),
+    new RegExp('\\b' + VEG + '\\s+(butter|milk|cream)\\b', 'g'),
     /\bcream of (tartar|coconut)\b/g,
     /\b\w*(kokos|mandel|hafer|soja|reis|nuss|cashew|dinkel)milch\w*/g,
     /\bmilchdistel\w*|\bmilchsaure\w*/g
@@ -59,7 +62,14 @@
     'laktose', 'molke', 'molkenpulver', 'molkeneiweiss', 'kasein', 'sahne', 'rahm', 'kase', 'kaese',
     'joghurt', 'quark', 'milcheiweiss', 'milchzucker',
     // it
-    'latte', 'lattosio', 'siero di latte', 'siero', 'caseina', 'burro', 'panna', 'formaggio', 'latticello'
+    'latte', 'lattosio', 'siero di latte', 'siero', 'burro', 'panna', 'formaggio', 'latticello',
+    // ca, nl, pl, cs/sk, escandinavo, fi, ro, hu
+    'llet', 'formatge', 'mantega', 'iogurt', 'xerigot', 'melk', 'melkpoeder', 'boter', 'kaas', 'karnemelk', 'mleko', 'mleka', 'mleczna', 'mleczny', 'serwatka',
+    'mleko', 'mlieko', 'syrovatka', 'mjolk', 'mjolkpulver', 'maelk', 'maito', 'maitojauhe', 'lapte', 'tej', 'tejpor',
+    // quesos y derivados que aparecen con su nombre propio
+    'mozzarella', 'parmesano', 'parmesan', 'parmigiano', 'grana padano', 'pecorino', 'cheddar', 'emmental', 'emmentaler', 'gouda', 'edam', 'feta', 'brie',
+    'camembert', 'roquefort', 'gorgonzola', 'manchego', 'provolone', 'burrata', 'gruyere', 'halloumi', 'skyr', 'bechamel', 'natillas', 'requesones', 'mantequillas',
+    'caseinas', 'caseinates', 'lactoproteina', 'lactoproteinas', 'butterfett', 'butterreinfett', 'leitelho', 'yogurts', 'cheeses'
   ];
   var RE_LACTEOS = new RegExp('(?:^|\\s)(' + unico(LACTEOS).sort(function (a, b) { return b.length - a.length; }).join('|') + ')(?=\\s|$)', 'g');
   var RE_MILCH = /(?:^|\s)(\w*milch\w*)(?=\s|$)/g; // compuestos alemanes (vollmilch, milchpulver…)
@@ -69,7 +79,6 @@
   var RE_E966 = /\be ?966\b|\blactitol\b/;
   var RE_CREMA_AMBIGUA = /(?:^|\s)crema(?=\s|$)/;
 
-  // Categorías de OFF donde la lactosa oculta es frecuente
   // Productos básicos de un solo ingrediente: no llevan lácteos aunque la ficha esté vacía o sea antigua.
   var PALABRAS_SIMPLES = {};
   ('aceite aceites oliva virgen extra girasol maiz soja colza coco sesamo pepita uva suave intenso arbequina picual hojiblanca cornicabra ' +
@@ -87,13 +96,17 @@
   var CATEGORIAS_SIMPLES = ['en:olive-oils', 'en:vegetable-oils', 'en:salts', 'en:waters', 'en:mineral-waters', 'en:spring-waters', 'en:sugars',
     'en:vinegars', 'en:honeys', 'en:rices', 'en:eggs', 'en:coffees', 'en:teas',
     'en:wines', 'en:beers', 'en:spirits', 'en:fruit-juices', 'en:orange-juices', 'en:fruit-and-vegetable-juices'];
-  var RE_NO_SIMPLE = /sabor|aroma|mezcla|crema|cream|baileys|licor|smoothie|batido|salsa|mantequilla|queso|leche|nata|yogur|lact|chocolate|galleta|\bcon\b/;
+  var RE_NO_SIMPLE = /sabor|aroma|mezcla|crema|cream|baileys|licor|smoothie|batido|salsa|mantequilla|queso|leche|nata|yogur|lact|chocolate|galleta|\bcon\b|milk|stout|latte|cap+uc+h?in|macchiato|cortado|manchado|\bmoka\b|\bmocc?a\b|mocha|frapp|chai|3 ?en ?1|risotto|bifrutas|liqueur|irish|ponche|advocaat|kinder|sorpresa/;
+  var RE_SIN_DATO = /ver (el )?(envase|etiqueta|paquete)|consult\w* (el |la )?(envase|etiqueta)|no disponible|sin informacion|desconocid|see (pack|label)|not available|unknown/;
   function soloPalabrasSimples(t, crudo) {
     if (String(crudo).split(/[,;:.()\[\]]/).filter(function (x) { return /[a-z]/i.test(x); }).length > 1) return false; // un solo ingrediente
     var w = norm(t).split(/[^a-z]+/).filter(Boolean);
     return w.length > 0 && w.length <= 12 && w.every(function (x) { return PALABRAS_SIMPLES[x] === 1; });
   }
+  // Categorías de OFF donde la lactosa oculta es frecuente
   var CATEGORIAS_DUDOSAS = ['en:cooked-hams', 'en:sausages', 'en:mortadella', 'en:sliced-breads', 'en:margarines', 'en:pates'];
+  // Categorías lácteas: si la ficha no muestra lácteos ni «sin lactosa», está incompleta
+  var CATEGORIAS_LACTEAS = ['en:dairies', 'en:cheeses', 'en:yogurts', 'en:milks', 'en:butters', 'en:dairy-desserts'];
 
   // Tokens para etiquetas de ingredientes de OFF
   var TAG_LACTEO = ['milk', 'lactose', 'whey', 'casein', 'caseinate', 'butter', 'cream', 'cheese', 'yogurt', 'yoghurt', 'dairy', 'ghee', 'buttermilk', 'lactalbumin', 'lactoglobulin', 'curd', 'curds'];
@@ -108,7 +121,7 @@
   }
 
   // ---- Frases de trazas ----
-  var RE_TRAZAS = /(puede contener|pueden contener|podria contener|podrian contener|contiene trazas|trazas? de|may contain|can contain|might contain|traces? of|peut contenir|des traces de|traces? de|kann spuren|spuren von|puo contenere|tracce di|pode conter|vestigios de)[^.]*/g;
+  var RE_TRAZAS = /(puede contener|pueden contener|podria contener|podrian contener|contiene trazas|trazas?\b|(?:elaborad|fabricad|producid|envasad)[oa]s? en (?:un |una |el |la |las |unas )?(?:fabrica|instalacion|planta|linea|obrador)|may contain|can contain|might contain|traces? of|peut contenir|des traces de|traces? de|kann spuren|spuren von|puo contenere|tracce di|pode conter|vestigios de)[^.]*/g;
 
   function buscaLacteos(textoLimpio) {
     var t = textoLimpio;
@@ -137,7 +150,7 @@
   // ---- Tolerancia a fallos de lectura de foto (OCR): palabra a 1 letra de una clave láctea ----
   var CLAVES_OCR = ['leche', 'lactosa', 'lactosuero', 'suero', 'caseina', 'caseinato', 'mantequilla', 'queso', 'yogur', 'lactoalbumina',
     'lactoglobulina', 'butter', 'cream', 'cheese', 'yogurt', 'casein', 'lactose', 'beurre', 'fromage', 'laktose', 'molke', 'sahne', 'latte', 'burro', 'lattosio', 'buttermilk'];
-  var NO_OCR = { lactasa: 1, lactato: 1, lactico: 1, lactica: 1, lactitol: 1, lactatos: 1, crema: 1, cremas: 1, cremoso: 1, cremosa: 1, lactobacillus: 1, queso: 0 };
+  var NO_OCR = { lactasa: 1, lactato: 1, lactico: 1, lactica: 1, lactitol: 1, lactatos: 1, crema: 1, cremas: 1, cremoso: 1, cremosa: 1, lactobacillus: 1 };
   var SET_LACTEOS = {}; LACTEOS.forEach(function (x) { SET_LACTEOS[x] = 1; });
   function lev(a, b) {
     var p = [], i, j;
@@ -155,7 +168,7 @@
   function sospechosas(textoLimpio) {
     var out = [];
     textoLimpio.trim().split(' ').forEach(function (t) {
-      if (t.length < 5 || t.length > 14 || SET_LACTEOS[t] || NO_OCR[t] === 1) return;
+      if (t.length < 5 || t.length > 14 || SET_LACTEOS[t] || NO_OCR[t]) return;
       for (var i = 0; i < CLAVES_OCR.length; i++) {
         var d = CLAVES_OCR[i];
         if (Math.abs(d.length - t.length) <= 1 && lev(t, d) === 1) { out.push('«' + t + '» (¿' + d + '?)'); break; }
@@ -180,8 +193,9 @@
   }
 
   /** Une los textos de ingredientes de todos los idiomas que traiga la ficha. */
-  function textosIngredientes(p) {
+  function textosIngredientes(p, ordenado) {
     var claves = Object.keys(p || {}).filter(function (k) { return /^ingredients_text(_[a-z]{2})?$/.test(k); });
+    if (ordenado) claves.sort(); // la API no garantiza el orden de los campos
     var v = claves.map(function (k) { return p[k]; }).filter(function (x) { return x && String(x).trim(); });
     return unico(v);
   }
@@ -216,9 +230,11 @@
     var crudo = norm(textos.join(' . '));
     var trazasTxt = [];
     var sinTrazas = crudo.replace(RE_TRAZAS, function (m) { trazasTxt.push(m); return ' . '; });
-    var ingLimpio = limpia(sinTrazas);
-    var hayTexto = textos.length > 0;
-    res.hash = hash(limpia(crudo));
+    var ingLimpio = limpiaIng(sinTrazas);
+    // «-», «ver envase» o un alfabeto que no se sabe leer no son una lista de ingredientes
+    var hayTexto = /[a-z]{2}/.test(crudo) && !(crudo.length < 80 && RE_SIN_DATO.test(crudo));
+    res.hash = hash(limpia(textosIngredientes(p, true).join(' . ')));
+    res.hashAnterior = hash(limpia(crudo)); // forma usada hasta la v2.7: mantiene válidas las verificaciones ya guardadas
 
     // 2) Declaración "sin lactosa" a nivel de producto
     var etiquetas = (p.labels_tags || []).join(' ');
@@ -234,17 +250,21 @@
     var enTexto = buscaLacteos(ingSinClaim);
     var enTags = (p.ingredients_tags || []).filter(tagEsLacteo).map(function (t) { return String(t).split(':').pop(); });
     var alergenoLeche = (p.allergens_tags || []).some(function (t) { return /(^|:)milk$/.test(t); }) ||
-      /\bleche\b|\bmilk\b|\blait\b/.test(limpia(p.allergens || '')) && !/sin|free|sans/.test(limpia(p.allergens || ''));
+      /\b(leche|milk|lait|lacteos?|lactosa|milch|latte)\b/.test(limpia(p.allergens || '').replace(RE_CLAIM_G, ' ').replace(/\b(sin|sans|free of|free from) (leche|milk|lait|lacteos?)\b|\bmilk free\b/g, ' '));
     var hallazgos = unico(enTexto.concat(enTags));
     if (alergenoLeche && hallazgos.length === 0) hallazgos.push('alérgeno «leche» declarado');
     res.hallazgos = hallazgos;
 
     // 4) Trazas
     var trazasTags = (p.traces_tags || []).some(function (t) { return /(^|:)milk$/.test(t); });
-    var trazasLeche = trazasTags || trazasTxt.some(function (z) { return buscaLacteos(limpia(z)).length > 0; });
+    var trazasLeche = trazasTags || trazasTxt.some(function (z) { return buscaLacteos(limpiaIng(z)).length > 0; }) || /\b(leche|milk|lait)\b/.test(limpia(p.traces || ''));
 
     // 5) Veredicto
     var hayLacteo = hallazgos.length > 0;
+
+    // Nombre o categoría lácteos sin lácteos en la ficha: la ficha está incompleta
+    var nombreLacteo = !hayLacteo && !claim ? buscaLacteos(limpiaIng([p.product_name, p.generic_name].filter(Boolean).join(' . '))) : [];
+    var catLactea = !hayLacteo && !claim && (p.categories_tags || []).some(function (c) { return CATEGORIAS_LACTEAS.indexOf(c) >= 0; });
 
     if (hayLacteo && !claim) {
       res.nivel = 'rojo';
@@ -263,9 +283,12 @@
       avisos.push('Se declara «sin lactosa» (en España, menos de 0,01 %). Comprueba el envase.');
     }
 
+    if (nombreLacteo.length) amarillos.push('El nombre menciona un lácteo (' + nombreLacteo.join(', ') + ') que no aparece en los ingredientes de la ficha: puede estar incompleta.');
+    else if (catLactea) amarillos.push('Está clasificado como lácteo, pero la ficha no lista ningún ingrediente lácteo: puede estar incompleta.');
+
     var tagsCat = p.categories_tags || [], nombreSimple = norm([p.product_name, p.generic_name].join(' '));
     var catSimple = tagsCat.some(function (c) { return CATEGORIAS_SIMPLES.indexOf(c) >= 0; }) &&
-      !tagsCat.some(function (c) { return CATEGORIAS_DUDOSAS.indexOf(c) >= 0; }) && !RE_NO_SIMPLE.test(nombreSimple);
+      !tagsCat.some(function (c) { return CATEGORIAS_DUDOSAS.indexOf(c) >= 0; }) && nombreSimple.trim() !== '' && !RE_NO_SIMPLE.test(nombreSimple);
     var basico = hayTexto ? soloPalabrasSimples(ingSinClaim, sinTrazas) : catSimple; // lista simple, o ficha vacía de un producto básico por categoría
     if (!hayTexto) {
       if (catSimple) avisos.push('La ficha no trae ingredientes, pero es un producto básico (aceite, vinagre, vino, cerveza, destilado, zumo, sal, agua, azúcar, miel, arroz, huevos, café o té). Si lleva aromas o mezclas, mira el envase.');
@@ -285,15 +308,15 @@
       if (dias > DIAS_FICHA_ANTIGUA) amarillos.push('Ficha sin actualizar desde hace ' + Math.round(dias / 365 * 10) / 10 + ' años: la receta pudo cambiar.');
     }
     if (tagsCat.indexOf('en:wines') >= 0) avisos.push('Vino: la leche o la caseína usadas como clarificante solo deben declararse si se detectan en el vino final, así que pueden quedar sin indicar. Comprueba que la etiqueta no diga «leche», «productos lácteos» ni «caseína».');
-    var cats = (p.categories_tags || []).filter(function (c) { return CATEGORIAS_DUDOSAS.indexOf(c) >= 0; });
+    var cats = tagsCat.filter(function (c) { return CATEGORIAS_DUDOSAS.indexOf(c) >= 0; });
     if (cats.length) amarillos.push('Categoría con lactosa oculta frecuente (jamón cocido, embutido, pan de molde, margarina…): revisa el envase.');
-    if (/aroma|sabor|flavou?r|arome|aroma/.test(ingLimpio)) {
+    if (/aroma|sabor|flavou?r|arome/.test(ingLimpio)) {
       avisos.push('Lleva aromas. Por ley, si contuvieran leche aparecería declarada, así que no cambian el semáforo.');
     }
 
     if (opciones.ocr) { // el texto viene de una foto: se desconfía de lecturas dudosas
       sospechosas(ingSinClaim).forEach(function (s) { amarillos.push('Palabra dudosa en la lectura de la foto: ' + s + '. Corrígela en el texto.'); });
-      if (ingSinClaim.trim().length < 25) amarillos.push('El texto leído es muy corto: ¿se ha leído toda la lista?');
+      if (ingSinClaim.replace(/\|/g, '').trim().length < 25) amarillos.push('El texto leído es muy corto: ¿se ha leído toda la lista?');
       if (opciones.ocrConf != null && opciones.ocrConf < 80) amarillos.push('Lectura poco fiable (' + Math.round(opciones.ocrConf) + ' %): compara el texto con el envase.');
     }
 
@@ -322,7 +345,7 @@
       return res;
     }
     if (m.estado === 'verificado') {
-      if (!m.manual && m.ingHash && res.hash && m.ingHash !== res.hash) {
+      if (!m.manual && m.ingHash && res.hash && m.ingHash !== res.hash && m.ingHash !== res.hashAnterior) {
         res.nivel = res.nivel === 'rojo' ? 'rojo' : 'amarillo';
         res.titulo = 'Receta cambiada desde que lo verificasteis';
         res.motivos.unshift('Los ingredientes de la ficha ya no son los de la verificación. Vuelve a comprobar el envase.');
@@ -334,7 +357,7 @@
         res.nivel = 'amarillo';
         return res;
       }
-      res.nivel = res.nivel === 'amarillo' ? 'verde' : 'verde';
+      res.nivel = 'verde';
       res.titulo = 'Verificado por vosotros';
       res.motivos.unshift('Está en vuestra lista de verificados' + (m.fecha ? ' (' + m.fecha + ')' : '') + '.');
     }
@@ -347,23 +370,19 @@
     return (h >>> 0).toString(36);
   }
 
-  /** Valida EAN-13 / EAN-8 / UPC-A (12) / UPC-E no (se lee ya expandido). Devuelve el código normalizado o null. */
+  function digitoControl(datos) {
+    var suma = 0;
+    datos.split('').reverse().forEach(function (x, i) { suma += Number(x) * (i % 2 === 0 ? 3 : 1); });
+    return String((10 - (suma % 10)) % 10);
+  }
+  function controlOK(c) { return digitoControl(c.slice(0, -1)) === c.slice(-1); }
+  /** Valida EAN-13, EAN-8, UPC-A (12) y GTIN-14 (se convierte al EAN-13 de la unidad). Devuelve el código normalizado o null. */
   function validaEAN(entrada) {
     var c = String(entrada || '').replace(/\D/g, '');
-    if (c.length === 14) { // GTIN-14: se valida y se pasa al EAN-13 de la unidad
-      var d14 = c.split('').map(Number), k14 = d14.pop(), s14 = 0;
-      d14.reverse().forEach(function (x, i) { s14 += x * (i % 2 === 0 ? 3 : 1); });
-      if (((10 - (s14 % 10)) % 10) !== k14) return null;
-      var base = c.slice(1, 13), t = 0;
-      base.split('').reverse().forEach(function (x, i) { t += Number(x) * (i % 2 === 0 ? 3 : 1); });
-      c = base + ((10 - (t % 10)) % 10);
-    }
+    if (c.length === 14) return controlOK(c) ? c.slice(1, 13) + digitoControl(c.slice(1, 13)) : null;
     if (c.length === 12) c = '0' + c;
-    if (c.length !== 13 && c.length !== 8) return null;
-    var d = c.split('').map(Number), ctrl = d.pop(), suma = 0;
-    d.reverse().forEach(function (x, i) { suma += x * (i % 2 === 0 ? 3 : 1); });
-    return ((10 - (suma % 10)) % 10) === ctrl ? c : null;
+    return (c.length === 13 || c.length === 8) && controlOK(c) ? c : null;
   }
 
-  return { CATEGORIAS_SIMPLES: CATEGORIAS_SIMPLES, analiza: analiza, validaEAN: validaEAN, hash: hash, setExtras: setExtras, aGrisContraste: aGrisContraste, _sospechosas: sospechosas, DIAS_FICHA_ANTIGUA: DIAS_FICHA_ANTIGUA, _buscaLacteos: buscaLacteos, _limpia: limpia };
+  return { CATEGORIAS_SIMPLES: CATEGORIAS_SIMPLES, CATEGORIAS_FICHA: CATEGORIAS_SIMPLES.concat(CATEGORIAS_DUDOSAS, CATEGORIAS_LACTEAS), analiza: analiza, validaEAN: validaEAN, hash: hash, setExtras: setExtras, aGrisContraste: aGrisContraste, _sospechosas: sospechosas, DIAS_FICHA_ANTIGUA: DIAS_FICHA_ANTIGUA, _buscaLacteos: buscaLacteos, _limpia: limpia };
 });
