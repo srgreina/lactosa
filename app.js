@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var VERSION_APP = '2.6.0', FECHA_APP = '20/12/2026';
+  var VERSION_APP = '2.7.0', FECHA_APP = '23/12/2026';
   var K = { marcas: 'lac.marcas', hist: 'lac.hist', cache: 'lac.cache', extras: 'lac.extras', fallos: 'lac.fallos', aj: 'lac.aj', intro: 'lac.intro' };
   var CAMPOS = ['code','product_name','generic_name','brands','labels','labels_tags','ingredients_text','ingredients_text_es','ingredients_text_en','ingredients_text_fr','ingredients_text_de','ingredients_text_it','ingredients_text_pt','ingredients_tags','allergens','allergens_tags','traces','traces_tags','categories_tags','states_tags','last_modified_t','image_front_small_url','image_ingredients_url'].join(',');
   var estado = { ean: null, p: null, res: null, manualTxt: null, manual: false };
@@ -92,7 +92,7 @@
     if (camStream) { try { camStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} camStream = null; }
     try { $('video').srcObject = null; } catch (e) {}
     $('camBox').style.display = 'none';
-    $('btnCam').textContent = 'Activar cámara';
+    $('camBox').parentNode.insertBefore($('btnCam'), $('camBox')); $('btnCam').textContent = 'Activar cámara';
   }
   function programaInactividad() {
     clearTimeout(camIdle);
@@ -162,7 +162,8 @@
     detenerCamara();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camMsg('Este navegador no permite usar la cámara. Escribe el código a mano o usa «Foto del código».'); return; }
     var token = ++camToken; ultimo = { ean: null, t: 0 };
-    $('camBox').style.display = 'block'; $('btnCam').textContent = 'Parar cámara'; camMsg('Iniciando cámara…'); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+    $('camBox').style.display = 'block'; $('intro').classList.add('oculto'); $('camBox').appendChild($('btnCam')); $('btnCam').textContent = 'Parar cámara'; // encima del vídeo para no empujar el resultado
+    camMsg('Iniciando cámara…'); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } }).then(function (stream) {
       if (token !== camToken) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       camStream = stream;
@@ -414,7 +415,7 @@
       if (marca) { var bq = el('button', 'Quitar de la lista'); bq.className = 'btn sec'; bq.onclick = function () { quitar(estado.ean); }; a.appendChild(bq); }
       box.appendChild(a);
     }
-    if (!sinScroll) { if (!camStream) box.scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (!sinScroll) window.scrollTo({ top: 0, behavior: 'smooth' }); // el botón de escanear y el resultado quedan arriba
   }
 
   function marcar(est) {
@@ -469,9 +470,9 @@
     h.unshift({ ean: estado.ean, nombre: String(nombre).slice(0, 120), nivel: estado.res.nivel, t: Date.now() });
     guardar(K.hist, h.slice(0, 30));
   }
-  function filas(cont, items, conQuitar) {
+  function filas(cont, items, conQuitar, vacio) {
     cont.innerHTML = '';
-    if (!items.length) { var v = el('p', 'Nada todavía.'); v.className = 'aviso'; cont.appendChild(v); return; }
+    if (!items.length) { var v = el('p', vacio); v.className = 'aviso'; cont.appendChild(v); return; }
     items.forEach(function (it) {
       var f = div('item'); f.appendChild(div('dot ' + (it.nivel || 'nada')));
       var t = div('t'); t.appendChild(el('b', it.nombre || 'Producto sin nombre')); t.appendChild(el('small', it.ean + ' · ' + fechaES(it.t)));
@@ -485,9 +486,9 @@
     var m = leer(K.marcas, {});
     var arr = Object.keys(m).map(function (e) { return { ean: e, nombre: m[e].nombre, t: m[e].t, estado: m[e].estado, nivel: m[e].estado === 'vetado' ? 'rojo' : 'verde' }; })
       .sort(function (a, b) { return b.t - a.t; });
-    filas($('l-vetados'), arr.filter(function (x) { return x.estado === 'vetado'; }), true);
-    filas($('l-verificados'), arr.filter(function (x) { return x.estado === 'verificado'; }), true);
-    filas($('l-hist'), leer(K.hist, []), false);
+    filas($('l-vetados'), arr.filter(function (x) { return x.estado === 'vetado'; }), true, 'Aún no hay productos vetados. Se vetan desde el resultado de un producto.');
+    filas($('l-verificados'), arr.filter(function (x) { return x.estado === 'verificado'; }), true, 'Aún no hay productos verificados. Se marcan desde el resultado de un producto.');
+    filas($('l-hist'), leer(K.hist, []), false, 'Aún no habéis escaneado ningún producto.');
     pintaExtras();
   }
 
@@ -601,8 +602,8 @@
   $('btnCopiar').addEventListener('click', function () {
     var j = jsonCopia();
     var ok = function () { msgCopia('Copiado. Pégalo en una nota o mensaje para guardarlo.'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(j).then(ok, function () { $('txtCopia').value = j; $('txtCopia').select(); msgCopia('Selecciona y copia el texto de arriba.'); });
-    else { $('txtCopia').value = j; $('txtCopia').select(); msgCopia('Selecciona y copia el texto de arriba.'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(j).then(ok, function () { $('detImportar').open = true; $('txtCopia').value = j; $('txtCopia').select(); msgCopia('Selecciona y copia el texto de arriba.'); });
+    else { $('detImportar').open = true; $('txtCopia').value = j; $('txtCopia').select(); msgCopia('Selecciona y copia el texto de arriba.'); }
   });
   $('btnCompartir').addEventListener('click', function () {
     var j = jsonCopia(), nombre = 'lactosa-copia-' + new Date().toISOString().slice(0, 10) + '.json';

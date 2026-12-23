@@ -46,6 +46,8 @@ button.btn,input,textarea{font:inherit}
 details.mas,details.ajustes{margin-top:8px}
 details summary{min-height:44px;display:flex;align-items:center;color:var(--tx2);cursor:pointer;font-size:14px}
 details.ajustes{margin:8px 2px}
+details.avanzado{margin:8px 2px 0}
+#camBox #btnCam{position:absolute;right:8px;bottom:8px;width:auto;min-height:44px;margin:0;padding:0 14px;font-size:14px;border-radius:10px;z-index:2}
 details summary::-webkit-details-marker{display:none}
 details summary::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-3px 0 0 9px;transition:transform .15s}
 details[open] summary::after{transform:rotate(-135deg);margin-top:3px}
@@ -115,6 +117,7 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
     </ul>
     <button class="btn" id="btnIntro">Entendido</button>
   </div>
+  <button class="btn grande" id="btnCam">Activar cámara</button>
   <div id="camBox"><video id="video" playsinline muted autoplay></video><div class="marco"></div></div>
   <div id="camMsg"></div>
   <div id="resultado" aria-live="polite"></div>
@@ -139,7 +142,6 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
       <button class="btn sec" id="btnBasico">Es básico, sin lácteos</button>
     </div>
   </div>
-  <button class="btn grande" id="btnCam">Activar cámara</button>
   <input type="file" id="fotoCod" accept="image/*" capture="environment" class="oculto" aria-label="Foto del código de barras">
   <div class="card">
     <form id="formEan" autocomplete="off">
@@ -161,6 +163,8 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
   <h2>Vetados</h2><div class="card" id="l-vetados"></div>
   <h2>Verificados</h2><div class="card" id="l-verificados"></div>
   <h2>Últimos escaneados</h2><div class="card" id="l-hist"></div>
+  <details class="avanzado">
+  <summary>Avanzado: palabras propias y base</summary>
   <h2>Palabras lácteas propias</h2>
   <div class="card">
     <p class="aviso">Si aparece un ingrediente lácteo que la app no conoce, añádelo y saldrá en rojo en todos los productos, también en los ya guardados.</p>
@@ -169,21 +173,25 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
   </div>
   <h2>Base propia</h2>
   <div class="card"><div id="bdInfo" class="aviso"></div></div>
+  </details>
 </section>
 
 <section id="v-copia" class="vista">
   <div class="card">
     <b>Copia de seguridad</b>
     <p class="aviso">Guarda vuestras listas de vetados y verificados. Úsala también para pasarlas de un móvil a otro. Si iOS borra los datos de la app tras semanas sin usarla, la recuperáis desde aquí.</p>
-    <div class="fila"><button class="btn sec" id="btnCopiar">Copiar copia</button><button class="btn sec" id="btnCompartir">Compartir archivo</button></div>
+    <div class="fila"><button class="btn" id="btnCopiar">Copiar copia</button><button class="btn" id="btnCompartir">Compartir archivo</button></div>
+    <details id="detImportar">
+    <summary>Importar una copia</summary>
     <p class="aviso">Para importar, pega aquí el texto de la copia:</p>
     <textarea id="txtCopia" aria-label="Texto de la copia de seguridad" placeholder="Pega aquí la copia…"></textarea>
-    <button class="btn" id="btnImportar" style="margin-top:8px">Importar (fusiona con lo actual)</button>
+    <button class="btn sec" id="btnImportar" style="margin-top:8px">Importar (fusiona con lo actual)</button>
+    </details>
     <p id="copiaMsg" class="aviso"></p>
   </div>
   <div class="card">
     <b>Registro de fallos</b> <small class="aviso" id="fallosN"></small>
-    <p class="aviso">Anota solo en este móvil lo que falla (red, cámara, lectura de fotos, productos sin ficha y los avisos «Informar» que pulséis en un resultado). No se envía a ningún sitio. Cópialo y pásamelo para mejorar la app.</p>
+    <p class="aviso">Anota solo en este móvil lo que falla (red, cámara, lectura de fotos, productos sin ficha y los avisos «Informar» que pulséis en un resultado). No se envía a ningún sitio. Cópialo para enviarlo a quien mantiene la app.</p>
     <div id="fallosLista"></div>
     <div class="fila"><button class="btn sec" id="btnFallosCopiar">Copiar registro</button><button class="btn sec" id="btnFallosVaciar">Vaciar registro</button></div>
     <textarea id="txtFallos" class="oculto" aria-label="Texto del registro de fallos" readonly></textarea>
@@ -200,7 +208,7 @@ small,.prod small,.ver,.aviso{font-variant-numeric:tabular-nums}
   <button data-v="v-copia"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg></span>Copia</button>
 </nav>
 
-<script src="motor.js?v=2.6.0"></script>
-<script src="app.js?v=2.6.0"></script>
+<script src="motor.js?v=2.7.0"></script>
+<script src="app.js?v=2.7.0"></script>
 </body>
 </html>
